@@ -126,6 +126,33 @@ jobs:
           --test t238_multi_region_latency_harness
           --locked --no-fail-fast
 
+      - name: Default — locked C15(ii) restore-fence integration tests (R218/R219)
+        # R220: focused same-host restore-fence regression on the existing default
+        # job (same ubuntu-24.04 runner, pinned 1.97.0 toolchain, gcc-12/g++-12 env
+        # and `--locked`). Each named test is run EXACTLY (`-- --exact`) so an
+        # unmatched filter cannot pass with zero tests, and the step fails closed
+        # unless each invocation reports exactly "1 passed". QBIND_D7D3_DUMP_STDERR=1
+        # surfaces the child restore markers (incl. the strict `Ok(Absent)` line).
+        run: |
+          set -uo pipefail
+          for t in \
+            r218_requested_restore_contention_then_clean_release_completes_and_opens_vm_v0 \
+            d7d8_c_destination_lock_contention_death_and_reacquire \
+            d7d8_correction_a_vm_v0_state_opens_only_after_durable_complete; do
+            echo "::group::restore-fence ${t}"
+            log="$(mktemp)"
+            QBIND_D7D3_DUMP_STDERR=1 cargo test -p qbind-node \
+              --test run_422_d7d3_binary_snapshot_restore_characterization_tests \
+              --locked -- --exact --nocapture "${t}" 2>&1 | tee "${log}"
+            status="${PIPESTATUS[0]}"
+            echo "${t}: cargo exit=${status}"
+            [ "${status}" -eq 0 ] || { echo "FATAL: ${t} cargo test exited ${status}"; exit 1; }
+            grep -q "test result: ok. 1 passed" "${log}" \
+              || { echo "FATAL: ${t} did not report exactly 1 passed"; exit 1; }
+            echo "::endgroup::"
+          done
+          echo "R220: all three named restore-fence tests reported exactly 1 passed"
+
   # ---------------------------------------------------------------------------
   # `test-utils` configuration. This is the configuration that compiles and runs
   # the T166 harness and the gated observation seam / persistent-execution

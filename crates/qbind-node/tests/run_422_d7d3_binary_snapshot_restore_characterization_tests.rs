@@ -4354,3 +4354,278 @@ fn d7d8_d_requested_restore_refuses_dangling_rtr_symlink_via_binary() {
         "reading the symlinked RTR must remain a refusal (no record was published)"
     );
 }
+
+// ============================================================================
+// R218 — requested-restore destination-fence contention, clean release, then
+// real COMPLETE + VM-v0 existing-only account open (local, test-only).
+//
+// Closes the uncovered pair the two existing controls do not jointly provide:
+// `d7d8_c_destination_lock_contention_death_and_reacquire` drives ORDINARY
+// startup contention with a full-node holder (which itself opens databases),
+// and `d7d8_correction_a_vm_v0_state_opens_only_after_durable_complete` drives a
+// requested restore WITHOUT contention. This test runs the SAME valid
+// requested-restore-under-VM-v0 invocation of the real `qbind-node` binary while
+// a cooperating helper that opens NO database holds `<data_dir>/restore.lock`,
+// requires the lock-specific fail-closed refusal BEFORE any protected effect,
+// then — after clean release — requires the established restore completion
+// markers and the actual VM-v0 existing-only account open, verified by the
+// harness's independent post-process reopen helper. Reuses only existing APIs
+// and fixtures; no production change.
+// ============================================================================
+
+/// Kills+reaps the owned helper on drop so a failed assertion never leaks it.
+struct R218Holder(std::process::Child);
+impl Drop for R218Holder {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// Re-exec target: a genuine separate COOPERATING HELPER process that acquires
+/// and HOLDS the advisory exclusive destination fence on `<QBIND_R218_LOCK_HOLDER>`
+/// and OPENS NO DATABASE (only `acquire_destination_lock`), signalling readiness
+/// by creating the `QBIND_R218_READY` file and parking on stdin so the kernel
+/// `flock` is held for the whole contention window. A normal test run (no env)
+/// is an immediate no-op.
+#[test]
+fn r218_lock_holder() {
+    let Some(data) = std::env::var_os("QBIND_R218_LOCK_HOLDER") else {
+        return;
+    };
+    let data = std::path::PathBuf::from(data);
+    let ready = std::path::PathBuf::from(
+        std::env::var_os("QBIND_R218_READY").expect("holder ready-path env"),
+    );
+    // The ONLY thing this helper opens is the advisory lock object; it opens no
+    // consensus or VM-v0 account database.
+    let _lock = qbind_node::restore_completion::acquire_destination_lock(&data)
+        .expect("R218 cooperating helper acquires the destination fence");
+    std::fs::write(&ready, b"owned").expect("signal holder readiness");
+    use std::io::Read;
+    let mut byte = [0u8];
+    let _ = std::io::stdin().read(&mut byte); // park until parent closes stdin (EOF)
+}
+
+#[test]
+fn r218_requested_restore_contention_then_clean_release_completes_and_opens_vm_v0() {
+    use std::io::Write;
+    use std::os::unix::fs::MetadataExt;
+    use std::process::Stdio;
+    use std::time::Instant;
+
+    let chain_id = devnet_chain_id();
+    let src = tempdir().expect("tempdir");
+    let snap_root = tempdir().expect("tempdir");
+    let data_dir = tempdir().expect("tempdir");
+    let sig_root = tempdir().expect("tempdir");
+    let snapshot_dir = snap_root.path().join("snap-r218");
+    // Existing valid snapshot fixture: account [0xCD;32] = AccountState::new(7, 4242).
+    build_real_snapshot(src.path(), &snapshot_dir, chain_id, 230, 4242, Some(7));
+
+    let lock_path = data_dir.path().join(RESTORE_LOCK_FILENAME);
+    let state_dir = data_dir.path().join(VM_V0_STATE_SUBDIR);
+    let consensus_dir = data_dir.path().join("consensus");
+    let ready = sig_root.path().join("holder_ready");
+
+    // ---- Process A: cooperating helper holds the destination fence, opens no DB ----
+    let mut holder = R218Holder(
+        Command::new(std::env::current_exe().expect("test binary path"))
+            .args(["--exact", "r218_lock_holder", "--nocapture"])
+            .env("QBIND_R218_LOCK_HOLDER", data_dir.path())
+            .env("QBIND_R218_READY", &ready)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn cooperating lock-holder"),
+    );
+    let deadline = Instant::now() + POSITIVE_DEADLINE;
+    while !ready.exists() {
+        assert!(Instant::now() < deadline, "holder readiness timeout");
+        assert!(
+            holder.0.try_wait().expect("try_wait holder").is_none(),
+            "holder exited before acquiring the fence"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(lock_path.exists(), "the holder holds <data_dir>/restore.lock");
+    assert!(
+        !state_dir.exists() && !consensus_dir.exists(),
+        "the cooperating helper opened NO database (no state_vm_v0, no consensus)"
+    );
+    // R219: exact restore-record absence BEFORE launching the contender (the
+    // no-DB helper published no INTENT/COMPLETE). Errors/invalid records fail.
+    let rtr_before = read_rtr(data_dir.path());
+    assert!(
+        matches!(rtr_before, Ok(RtrReadResult::Absent)),
+        "exact Ok(Absent) restore record required before the contended attempt; got {rtr_before:?}"
+    );
+    // R219: retain a plain read-only OBSERVER handle on the original lock file
+    // (NO advisory lock) and pin its (device, inode). The pathname's (dev, ino)
+    // is compared against this at every subsequent boundary to prove the lock
+    // object is never unlinked/recreated.
+    let _lock_observer = std::fs::File::open(&lock_path)
+        .expect("observer handle on the original restore.lock (no advisory lock taken)");
+    let observer_id = {
+        let m = _lock_observer.metadata().expect("observer handle metadata");
+        (m.dev(), m.ino())
+    };
+    let path_dev_ino = |label: &str| -> (u64, u64) {
+        let m = std::fs::metadata(&lock_path)
+            .unwrap_or_else(|e| panic!("stat restore.lock at {label}: {e}"));
+        (m.dev(), m.ino())
+    };
+    assert_eq!(
+        path_dev_ino("pre-contention"), observer_id,
+        "the restore.lock pathname resolves to the observed original file before contention"
+    );
+
+    // ---- Contender: real qbind-node, SAME valid requested restore under VM-v0, while held ----
+    let restore_args =
+        with_vm_v0_profile(restore_localmesh_args(data_dir.path(), &snapshot_dir));
+    log_executable_provenance("R218-contended-restore", &restore_args);
+    let (c_status, c_stderr, c_capture) = {
+        let mut contender = DrainedChild::spawn(&restore_args);
+        let status = contender.wait_natural_exit(NEGATIVE_DEADLINE);
+        (
+            status,
+            contender.stderr_snapshot(),
+            contender.stderr_capture(),
+        )
+    };
+    maybe_dump_child_stderr("R218-contended-restore", &c_stderr);
+    assert_eq!(
+        c_status.code(),
+        Some(1),
+        "the contended requested restore must fail closed with natural exit 1; stderr=\n{c_stderr}"
+    );
+    // Complete capture required before any absence claim.
+    assert!(
+        c_capture.is_complete(),
+        "the contender stderr capture must be complete before asserting marker absence; got {c_capture:?}"
+    );
+    // Lock-specific refusal (not a port collision or generic error), with the
+    // exact LockAcquireError::Contended cause.
+    assert!(
+        c_stderr.contains(M_D7D8_LOCK_CONTENDED),
+        "the refusal must be SPECIFIC destination-lock contention; stderr=\n{c_stderr}"
+    );
+    assert!(
+        c_stderr.contains("already held by another participating process"),
+        "the lock-specific cause must be present; stderr=\n{c_stderr}"
+    );
+    // Refusal precedes ALL protected effects.
+    assert!(
+        !c_stderr.contains(M_D7D8_INTENT_PUBLISHED),
+        "no restore INTENT may be published under contention; stderr=\n{c_stderr}"
+    );
+    assert!(
+        !c_stderr.contains(M_D7D8_COMPLETE_PUBLISHED),
+        "no restore COMPLETE may be published under contention; stderr=\n{c_stderr}"
+    );
+    assert!(
+        !c_stderr.contains(M_VM_V0_OPENED),
+        "no protected VM-v0 account open may occur under contention; stderr=\n{c_stderr}"
+    );
+    assert!(
+        !c_stderr.contains(M_LOOP_REACHED),
+        "the contender must refuse before reaching the consensus loop; stderr=\n{c_stderr}"
+    );
+    let rtr_contended = read_rtr(data_dir.path());
+    // R219: capture the exact observed contended result, and require EXACT
+    // Ok(Absent) (a read error or a non-regular/invalid record is a FAILURE).
+    eprintln!("[R218-contended-restore] exact read_rtr result = {rtr_contended:?}");
+    assert!(
+        matches!(rtr_contended, Ok(RtrReadResult::Absent)),
+        "exact Ok(Absent) restore record required after the contended refusal; got {rtr_contended:?}"
+    );
+    // R219: lock object identity #1 — after contention the pathname still
+    // resolves to the original observed file (same device + inode).
+    assert_eq!(
+        path_dev_ino("after-contention"), observer_id,
+        "restore.lock keeps its device+inode across the contended refusal (never recreated)"
+    );
+    assert!(
+        !state_dir.exists(),
+        "no protected VM-v0 account database may be created under contention"
+    );
+    assert!(
+        !consensus_dir.exists(),
+        "no protected consensus database may be created under contention"
+    );
+
+    // ---- Clean release + join of the helper ----
+    drop(holder.0.stdin.take()); // EOF -> helper returns -> drops the lock -> exits
+    let hstatus = {
+        let dl = Instant::now() + POSITIVE_DEADLINE;
+        loop {
+            if let Some(s) = holder.0.try_wait().expect("try_wait holder") {
+                break s;
+            }
+            assert!(Instant::now() < dl, "holder shutdown timeout");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    let _ = std::io::stdout().flush();
+    assert!(hstatus.success(), "the cooperating helper releases and exits cleanly");
+    assert!(
+        lock_path.exists(),
+        "the advisory lock file persists after release (never unlinked)"
+    );
+    // R219: lock object identity #2 — after the holder's clean release the
+    // pathname still resolves to the SAME original file (same device + inode).
+    assert_eq!(
+        path_dev_ino("after-release"), observer_id,
+        "restore.lock keeps its device+inode across the holder's clean release"
+    );
+
+    // ---- Successor: the SAME valid restore invocation now proceeds to COMPLETE + VM-v0 open ----
+    let s_args = with_vm_v0_profile(restore_localmesh_args(data_dir.path(), &snapshot_dir));
+    log_executable_provenance("R218-release-restore", &s_args);
+    let s_stderr = {
+        let mut succ = DrainedChild::spawn(&s_args);
+        succ.observe_then_terminate(&[M_VM_V0_OPENED], POSITIVE_DEADLINE)
+            .expect_observed_then_terminated("R218-release-restore")
+    };
+    maybe_dump_child_stderr("R218-release-restore", &s_stderr);
+    // Acquire on the SAME lock file, then the established ordered completion
+    // boundary and the actual VM-v0 existing-only account open.
+    assert_marker_order(
+        &s_stderr,
+        &[
+            M_D7D8_LOCK_ACQUIRED,
+            M_D7D8_INTENT_PUBLISHED,
+            M_EPOCH_PERSIST,
+            M_D7D8_COMPLETE_PUBLISHED,
+            M_VM_V0_OPENED,
+        ],
+    );
+    assert!(
+        s_stderr.contains(M_VM_V0_MODE_EXISTING),
+        "the completed restore must open the protected account-state existing-only; stderr=\n{s_stderr}"
+    );
+    assert!(
+        lock_path.exists(),
+        "the successor acquired the SAME restore.lock file (never recreated by deletion)"
+    );
+    // R219: lock object identity #3 — after the successor reaches the VM-v0
+    // existing-only open, the pathname STILL resolves to the original observed
+    // file (same device + inode): acquisition reused the stable lock object.
+    assert_eq!(
+        path_dev_ino("after-successor-existing-only-open"), observer_id,
+        "restore.lock keeps its device+inode across successor acquisition + existing-only open"
+    );
+    assert!(
+        matches!(read_rtr(data_dir.path()), Ok(RtrReadResult::Present(ref r)) if r.state == RtrState::Complete),
+        "the destination carries a durable COMPLETE record after the successful restore"
+    );
+
+    // ---- Independent post-process verification of the restored fixture account ----
+    let (account, _consensus_obs) = observe_restored_data_dir(data_dir.path());
+    assert_eq!(
+        account,
+        AccountState::new(7, 4242),
+        "the independently reopened restored account matches the snapshot fixture (nonce 7, balance 4242)"
+    );
+}
