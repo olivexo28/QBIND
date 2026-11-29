@@ -126,7 +126,7 @@ jobs:
           --test t238_multi_region_latency_harness
           --locked --no-fail-fast
 
-      - name: Default — locked C15(ii) restore-fence integration tests (R218/R219 + R223)
+      - name: Default — locked C15(ii) restore-fence integration tests (R218/R219 + R223 + R226)
         # R220: focused same-host restore-fence regression on the existing default
         # job (same ubuntu-24.04 runner, pinned 1.97.0 toolchain, gcc-12/g++-12 env
         # and `--locked`). Each named test is run EXACTLY (`-- --exact`) so an
@@ -135,13 +135,16 @@ jobs:
         # surfaces the child restore markers (incl. the strict `Ok(Absent)` line).
         # R223/R224: the fourth name below adds the native VM-v0 account-DB
         # open-existing contention control (d7d8_e), run under the same gate.
+        # R226/R227: the fifth name adds the native consensus-DB contention control
+        # on the requested-restore route (d7d8_f), run under the same gate.
         run: |
           set -uo pipefail
           for t in \
             r218_requested_restore_contention_then_clean_release_completes_and_opens_vm_v0 \
             d7d8_c_destination_lock_contention_death_and_reacquire \
             d7d8_correction_a_vm_v0_state_opens_only_after_durable_complete \
-            d7d8_e_complete_admitted_startup_refuses_while_native_account_db_held_then_admits_after_release; do
+            d7d8_e_complete_admitted_startup_refuses_while_native_account_db_held_then_admits_after_release \
+            d7d8_f_requested_restore_refuses_while_native_consensus_db_held_then_completes_after_release; do
             echo "::group::restore-fence ${t}"
             log="$(mktemp)"
             QBIND_D7D3_DUMP_STDERR=1 cargo test -p qbind-node \
@@ -154,7 +157,7 @@ jobs:
               || { echo "FATAL: ${t} did not report exactly 1 passed"; exit 1; }
             echo "::endgroup::"
           done
-          echo "R220/R223: all four named restore-fence tests reported exactly 1 passed"
+          echo "R220/R223/R226: all five named restore-fence tests reported exactly 1 passed"
 
   # ---------------------------------------------------------------------------
   # `test-utils` configuration. This is the configuration that compiles and runs

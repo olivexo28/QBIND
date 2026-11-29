@@ -4884,3 +4884,213 @@ fn d7d8_e_complete_admitted_startup_refuses_while_native_account_db_held_then_ad
         "the independently reopened restored account is intact after the refusal + admission"
     );
 }
+
+// ============================================================================
+// Run 422 D7-D8 (R226) — native CONSENSUS-DB open-time contention on the
+// requested-restore route, against a live holder that holds ONLY the native
+// <data_dir>/consensus RocksDB (no advisory lock, no account handle).
+//
+// R222 mapped the three storage resources; R223 isolated the native state_vm_v0
+// account lock at COMPLETE-admitted startup. This control isolates the native
+// <data_dir>/consensus RocksDB lock on the REQUESTED-RESTORE route: the shipping
+// binary acquires restore.lock, then opens the canonical consensus storage EARLY
+// (main.rs Run 093 pre-restore epoch-check open) BEFORE the guarded restore
+// materializes any account state. The existing Run 093 locked-DB test double-opens
+// in ONE process; the real-binary epoch-conflict / occupied-target controls close
+// their seeding handles before spawning; R218 and R223 contend the advisory and
+// account locks. None contend the native consensus DB across a process boundary.
+//
+// This test holds ONLY RocksDbConsensusStorage::open(<data_dir>/consensus) in the
+// TEST process — a genuine non-restore.lock, non-account participant — and drives
+// a requested restore under VM-v0 in a separate node child. While the handle is
+// held the restore must fail closed at the Run 093 pre-restore consensus open
+// (natural exit 1) AFTER acquiring the advisory lock and BEFORE any restore
+// effect: no successful consensus-open marker, no INTENT, no epoch persistence,
+// no COMPLETE, no account open, no dispatch, and NOT the advisory-contention
+// refusal. The restore record stays exactly Ok(Absent), the target account
+// directory and restore audit marker stay absent, and no committed epoch exists
+// (observed through the still-held handle). After the handle is dropped, the
+// identical argv completes: consensus open -> INTENT -> epoch persist -> durable
+// COMPLETE -> existing-only account open -> actual consensus-loop start, leaving a
+// typed COMPLETE record, an independently reopened CommittedEpoch(7), and the
+// restored account AccountState::new(7, 4242). The held->refuse / released->complete
+// toggle is the discriminator; no RocksDB version-specific error wording is matched.
+//
+// Reuses only existing fixtures/helpers/markers; no production, CI, or manifest change.
+// ============================================================================
+#[test]
+fn d7d8_f_requested_restore_refuses_while_native_consensus_db_held_then_completes_after_release() {
+    // The Run 093 pre-restore consensus-open refusal emitted by main.rs when the
+    // early canonical <data_dir>/consensus open fails before the guarded restore.
+    // Matched as an application diagnostic substring (NOT a RocksDB error string).
+    const M_RUN093_PRE_RESTORE_OPEN_FAILED: &str =
+        "Run 093 production consensus storage open failed (pre-restore epoch check)";
+
+    let chain_id = devnet_chain_id();
+    let src = tempdir().expect("tempdir");
+    let snap_root = tempdir().expect("tempdir");
+    let data_dir = tempdir().expect("tempdir");
+    let snapshot_dir = snap_root.path().join("snap-r226");
+    // Existing valid snapshot fixture: account [0xCD;32] = AccountState::new(7, 4242), epoch 7.
+    build_real_snapshot(src.path(), &snapshot_dir, chain_id, 250, 4242, Some(7));
+
+    let state_dir = data_dir.path().join(VM_V0_STATE_SUBDIR);
+    let consensus_dir = data_dir.path().join("consensus");
+    let rtr_path = data_dir.path().join(RTR_FILENAME);
+    let marker_path = data_dir.path().join(RESTORE_MARKER_FILENAME);
+
+    // ---- Phase 1 (held -> must refuse): hold ONLY the native consensus DB in
+    // THIS process. It takes no advisory lock and opens no account handle. ----
+    let held_consensus = RocksDbConsensusStorage::open(&consensus_dir)
+        .expect("the test process holds the native <data_dir>/consensus RocksDB open");
+    // Preconditions through the held handle / on disk: no committed epoch, exact
+    // Ok(Absent) restore record, and no protected restore artifacts yet.
+    let obs_before = observe_consensus_storage(Some(&held_consensus))
+        .expect("observe consensus through the held handle (before)");
+    assert!(
+        !matches!(obs_before, ConsensusStorageObservation::CommittedEpoch(_)),
+        "precondition: the freshly held consensus DB must have no committed epoch; got {obs_before:?}"
+    );
+    assert!(
+        matches!(read_rtr(data_dir.path()), Ok(RtrReadResult::Absent)),
+        "precondition: exact Ok(Absent) restore record before the contended restore"
+    );
+    assert!(!state_dir.exists(), "precondition: target state_vm_v0 directory absent");
+    assert!(!marker_path.exists(), "precondition: restore audit marker absent");
+
+    let held_args = with_vm_v0_profile(restore_localmesh_args(data_dir.path(), &snapshot_dir));
+    log_executable_provenance("R226-held-restore", &held_args);
+    let (h_status, h_stderr, h_capture) = {
+        let mut child = DrainedChild::spawn(&held_args);
+        let status = child.wait_natural_exit(NEGATIVE_DEADLINE);
+        (status, child.stderr_snapshot(), child.stderr_capture())
+    };
+    maybe_dump_child_stderr("R226-held-restore", &h_stderr);
+    assert_eq!(
+        h_status.code(),
+        Some(1),
+        "a requested restore must fail closed with natural exit 1 while the native consensus DB \
+         is held; stderr=\n{h_stderr}"
+    );
+    // Complete capture is required before any forbidden-marker absence assertion.
+    assert!(
+        h_capture.is_complete(),
+        "the held-arm stderr capture must be complete before asserting marker absence; \
+         got {h_capture:?}"
+    );
+    // Ordered: advisory acquisition -> Run 093 pre-restore consensus-open refusal.
+    assert_marker_order(&h_stderr, &[M_D7D8_LOCK_ACQUIRED, M_RUN093_PRE_RESTORE_OPEN_FAILED]);
+    // It is NOT advisory-lock contention: this process holds no advisory lock.
+    assert!(
+        !h_stderr.contains(M_D7D8_LOCK_CONTENDED),
+        "the refusal must be the native consensus open, not advisory-lock contention; \
+         stderr=\n{h_stderr}"
+    );
+    // No successful consensus-open marker, and none of the restore effects / dispatch.
+    assert!(
+        !h_stderr.contains(M_STORAGE_OPEN),
+        "no successful consensus-storage open may be logged under consensus-DB contention; \
+         stderr=\n{h_stderr}"
+    );
+    assert!(
+        !h_stderr.contains(M_D7D8_INTENT_PUBLISHED),
+        "no restore INTENT may be published under consensus-DB contention; stderr=\n{h_stderr}"
+    );
+    assert!(
+        !h_stderr.contains(M_EPOCH_PERSIST),
+        "no snapshot epoch may be persisted under consensus-DB contention; stderr=\n{h_stderr}"
+    );
+    assert!(
+        !h_stderr.contains(M_D7D8_COMPLETE_PUBLISHED),
+        "no durable COMPLETE may be published under consensus-DB contention; stderr=\n{h_stderr}"
+    );
+    assert!(
+        !h_stderr.contains(M_VM_V0_OPENED),
+        "no protected VM-v0 account open may occur under consensus-DB contention; stderr=\n{h_stderr}"
+    );
+    assert!(
+        !h_stderr.contains(M_LOOP_REACHED) && !h_stderr.contains(M_CONSENSUS_LOOP_STARTED),
+        "no LocalMesh dispatch or actual consensus-loop start may occur under consensus-DB \
+         contention; stderr=\n{h_stderr}"
+    );
+    // Restore effects did NOT occur: exact Ok(Absent), absent account dir + audit marker.
+    assert!(
+        matches!(read_rtr(data_dir.path()), Ok(RtrReadResult::Absent)),
+        "the restore record must remain exactly Ok(Absent) after the contended refusal"
+    );
+    assert!(
+        !rtr_path.exists(),
+        "no restore-transaction record file may exist after the contended refusal"
+    );
+    assert!(
+        !state_dir.exists(),
+        "no target state_vm_v0 directory may be created under consensus-DB contention"
+    );
+    assert!(
+        !marker_path.exists(),
+        "no restore audit marker may be written under consensus-DB contention"
+    );
+    // Still no committed epoch, observed through the still-held handle.
+    let obs_after = observe_consensus_storage(Some(&held_consensus))
+        .expect("observe consensus through the held handle (after)");
+    assert!(
+        !matches!(obs_after, ConsensusStorageObservation::CommittedEpoch(_)),
+        "the contended refusal must not commit any consensus epoch (held-handle observation); \
+         got {obs_after:?}"
+    );
+
+    // ---- Release the native consensus handle ----
+    drop(held_consensus);
+
+    // ---- Phase 2 (released -> must complete): the identical argv now completes
+    // on the same disposable destination, observed up to the VM-v0 account open
+    // and an actual consensus-loop start, then deliberately terminated and reaped. ----
+    let released_args = with_vm_v0_profile(restore_localmesh_args(data_dir.path(), &snapshot_dir));
+    log_executable_provenance("R226-released-restore", &released_args);
+    let r_stderr = {
+        let mut child = DrainedChild::spawn(&released_args);
+        child
+            .observe_then_terminate(&[M_VM_V0_OPENED, M_CONSENSUS_LOOP_STARTED], POSITIVE_DEADLINE)
+            .expect_observed_then_terminated("R226-released-restore")
+    };
+    maybe_dump_child_stderr("R226-released-restore", &r_stderr);
+    // Successful consensus open BEFORE INTENT, then epoch persist -> durable
+    // COMPLETE -> existing-only account open -> actual consensus-loop start.
+    assert_marker_order(
+        &r_stderr,
+        &[
+            M_D7D8_LOCK_ACQUIRED,
+            M_STORAGE_OPEN,
+            M_D7D8_INTENT_PUBLISHED,
+            M_EPOCH_PERSIST,
+            M_D7D8_COMPLETE_PUBLISHED,
+            M_VM_V0_OPENED,
+            M_CONSENSUS_LOOP_STARTED,
+        ],
+    );
+    assert!(
+        r_stderr.contains(M_VM_V0_MODE_EXISTING),
+        "the completed restore must open the protected account state existing-only; \
+         stderr=\n{r_stderr}"
+    );
+    // Typed COMPLETE restore-transaction record on disk.
+    assert!(
+        matches!(
+            read_rtr(data_dir.path()),
+            Ok(RtrReadResult::Present(ref r)) if r.state == RtrState::Complete
+        ),
+        "the destination carries a durable COMPLETE record after the successful restore"
+    );
+    // Independent post-process verification: CommittedEpoch(7) + restored sentinel account.
+    let (account, observation) = observe_restored_data_dir(data_dir.path());
+    assert_eq!(
+        observation,
+        ConsensusStorageObservation::CommittedEpoch(7),
+        "the restored destination's consensus epoch is the snapshot's canonical epoch 7"
+    );
+    assert_eq!(
+        account,
+        AccountState::new(7, 4242),
+        "the independently reopened restored account matches the snapshot fixture (nonce 7, balance 4242)"
+    );
+}
