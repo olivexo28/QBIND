@@ -1,1 +1,2 @@
 /scripts/devnet/run_407_public_devnet_anchor_drift_json_retention.sh text eol=lf
+/docs/release/public-devnet/genesis/devnet-genesis.json text eol=lf
