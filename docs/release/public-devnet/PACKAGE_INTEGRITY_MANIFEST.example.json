@@ -26,8 +26,8 @@
     },
     {
       "relative_path": "binary/VERIFY.md",
-      "sha256": "0dab8e75f4e1e0dc104a11916e9e380b716f0ba698e253ae25d3c4256c163735",
-      "byte_size": 10116,
+      "sha256": "a5cb1de866a8017253f16d0390a6529a238642b26cbc9b1a39b381d28da0f1b6",
+      "byte_size": 10660,
       "artifact_group": "binary",
       "readiness_item": "M2/M3",
       "status": "green",
@@ -143,8 +143,8 @@
     },
     {
       "relative_path": "BLOCKER_REGISTER.md",
-      "sha256": "21b138edc218b462dc1b6b1a7e37eba969e9868bcd3ea5c59654d5163d3a284e",
-      "byte_size": 16476,
+      "sha256": "6dedf6f524ab490322d7e8b8901827c44107a9b10cc9b47e9eff41542ed5e2ea",
+      "byte_size": 17324,
       "artifact_group": "top-level",
       "readiness_item": "M4/M6/S5/S7",
       "status": "no-go",
