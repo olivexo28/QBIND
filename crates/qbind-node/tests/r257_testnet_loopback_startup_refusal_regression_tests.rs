@@ -102,6 +102,7 @@ struct Run {
 fn run_bounded(args: &[String], timeout: Duration) -> Run {
     let mut child = Command::new(qbind_node_bin())
         .args(args)
+        .env_remove("QBIND_VALIDATOR_KEY_PASSPHRASE")
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
