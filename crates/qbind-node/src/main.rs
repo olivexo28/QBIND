@@ -5717,6 +5717,23 @@ fn run_p2p_consensus_security_preflight(
 
     let timeout_verification_policy = TimeoutVerificationPolicy::RequireOrFail;
 
+    // R258: enforce the resolved TestNet signer-mode policy at the shipping
+    // startup boundary, BEFORE the local signer is accessed. On ordinary
+    // TestNet P2P validator startup a prohibited signer mode (LoopbackTesting)
+    // is refused with the existing `validate_signer_mode_for_testnet`
+    // diagnostic and a non-zero exit, before `load_validator_signer_from_config`.
+    // Permitted TestNet modes fall through to the loader and the RequireOrFail
+    // checks below; DevNet (all modes allowed) and MainNet (governed by
+    // `validate_mainnet_invariants`) are unaffected.
+    if matches!(config.environment, qbind_types::NetworkEnvironment::Testnet) {
+        if let Err(reason) =
+            qbind_node::node_config::validate_signer_mode_for_testnet(config.signer_mode)
+        {
+            eprintln!("[binary] FATAL: {}", reason);
+            std::process::exit(1);
+        }
+    }
+
     // Load the configured signer so refusal can report the precise missing
     // prerequisite; the mandatory P2P policy is enforced immediately below.
     let signer_load_result = load_validator_signer_from_config(config, local_validator_id);
