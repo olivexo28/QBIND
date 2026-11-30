@@ -14326,6 +14326,142 @@ mod tests {
             assert!(engine.current_view() > view_before);
         }
 
+        // R249 — test-only wrong-chain NewView refusal (paired control).
+        //
+        // Same configured validator roster {0,1,2,3}, same per-validator keys,
+        // same quorum (3-of-4 signed member timeouts), and same timeout_view (0)
+        // across both cases. The ONLY difference is the chain id over which the
+        // member timeout signatures are made. Both certificates are delivered as
+        // an inbound NewView through the REAL in-process receive handler
+        // (`handle_inbound_consensus_msg`, the `ConsensusNetMsg::NewView` arm)
+        // under the fail-closed `Required` policy, with an authenticated
+        // transport origin + a one-to-one binding gate so sender binding is
+        // exercised. Each case runs on fresh receiver state (a new engine).
+        #[test]
+        fn r249_wrong_chain_newview_refused_after_binding_before_engine() {
+            let fixture = make_fixture(4);
+            // Receiver verification context is bound to the real DevNet chain id.
+            let ctx = make_ctx(&fixture, None);
+            let correct_chain = QBIND_DEVNET_CHAIN_ID;
+            let wrong_chain = ChainId::new(QBIND_DEVNET_CHAIN_ID.0 + 1);
+            // Authenticated transport origin: validator 1 bound to its node id.
+            let origin = AuthenticatedConsensusOrigin::new(
+                run422_node_id_for(ValidatorId(1)),
+                ValidatorId(1),
+            );
+
+            // 3-of-4 TimeoutCertificate for timeout_view 0; member timeouts signed
+            // over `sign_chain`. Signers/keys/view/quorum are identical across
+            // cases — only `sign_chain` varies.
+            let build_tc_for_chain = |sign_chain: ChainId| -> TimeoutCertificate<[u8; 32]> {
+                let signed: Vec<TimeoutMsg<[u8; 32]>> = (0u64..3)
+                    .map(|i| {
+                        let id = ValidatorId(i);
+                        let mut t = TimeoutMsg::<[u8; 32]>::new(0, None, id);
+                        let sig = MlDsa44Backend::sign(
+                            fixture.sks.get(&id).expect("sk"),
+                            &t.signing_bytes_with_chain_id(sign_chain),
+                        )
+                        .expect("sign");
+                        t.set_signature(sig);
+                        t
+                    })
+                    .collect();
+                let signers: Vec<_> = signed.iter().map(|t| t.validator_id).collect();
+                TimeoutCertificate::new_with_evidence(0, None, signers, signed)
+            };
+
+            // Deliver `tc` as an inbound NewView through the real handler under
+            // Required with the authenticated origin + binding gate, on a FRESH
+            // engine. Returns (stats, binding_accepted_delta, view_before, view_after).
+            let deliver_required = |tc: &TimeoutCertificate<[u8; 32]>| {
+                let mut engine = make_engine(ValidatorId(0), 4);
+                let mut stats = BinaryConsensusLoopInboundStats::default();
+                let metrics = make_metrics();
+                let gate = run422_newview_binding_gate(4);
+                let mut restore_mode = RestoreCatchupModeState::from_config(None);
+                let binding_before = gate.metrics().accepted();
+                let view_before = engine.current_view();
+                let bytes = bincode::serialize(tc).expect("encode");
+                handle_inbound_consensus_msg(
+                    &mut engine,
+                    ConsensusNetMsg::NewView(bytes),
+                    &mut stats,
+                    None,
+                    &metrics,
+                    ValidatorId(0),
+                    &mut restore_mode,
+                    Some(&ctx),
+                    None,
+                    None,
+                    &mut BinaryReconfigDetector::default(),
+                    Some(&origin),
+                    Some(&gate),
+                    None,
+                    ConsensusVerificationPolicy::Required,
+                );
+                let view_after = engine.current_view();
+                let binding_delta = gate.metrics().accepted() - binding_before;
+                (stats, binding_delta, view_before, view_after)
+            };
+
+            // (A) correct-chain control: sender binding accepted, certificate
+            //     verifies, engine accepts, receiver view advances 0 -> 1.
+            let tc_ok = build_tc_for_chain(correct_chain);
+            let (sa, bind_a, vb_a, va_a) = deliver_required(&tc_ok);
+            assert_eq!(bind_a, 1, "control: authenticated sender binding accepted");
+            assert_eq!(sa.inbound_sender_binding_rejected_total, 0);
+            assert_eq!(
+                sa.inbound_newview_verify_accepted, 1,
+                "control: TC cryptographically verified"
+            );
+            assert_eq!(sa.inbound_newview_verify_rejected_total, 0);
+            assert_eq!(
+                sa.inbound_new_views_delivered, 1,
+                "control: delivered to engine after verification"
+            );
+            assert_eq!(
+                sa.inbound_newview_engine_accepted, 1,
+                "control: engine accepted the verified NewView"
+            );
+            assert_eq!(vb_a, 0, "control: fresh receiver starts at view 0");
+            assert_eq!(va_a, 1, "control: receiver view advanced 0 -> 1");
+
+            // (B) wrong-chain case: identical view/signers/keys/quorum, but member
+            //     timeouts are signed for a different chain. Sender binding still
+            //     passes; certificate verification then fails BEFORE engine
+            //     delivery; zero engine acceptance and no view change.
+            let tc_wrong = build_tc_for_chain(wrong_chain);
+            let (sw, bind_w, vb_w, va_w) = deliver_required(&tc_wrong);
+            assert_eq!(
+                bind_w, 1,
+                "wrong-chain: sender binding STILL accepted (passes binding)"
+            );
+            assert_eq!(
+                sw.inbound_sender_binding_rejected_total, 0,
+                "wrong-chain: refusal is NOT a sender-binding rejection"
+            );
+            assert_eq!(
+                sw.inbound_newview_verify_rejected_total, 1,
+                "wrong-chain: certificate verification rejected"
+            );
+            assert_eq!(
+                sw.inbound_newview_rejected_bad_signature, 1,
+                "wrong-chain: signatures over the wrong-chain preimage are bad over the expected chain"
+            );
+            assert_eq!(sw.inbound_newview_verify_accepted, 0);
+            assert_eq!(
+                sw.inbound_new_views_delivered, 0,
+                "wrong-chain: never delivered to the engine"
+            );
+            assert_eq!(
+                sw.inbound_newview_engine_accepted, 0,
+                "wrong-chain: ZERO NewView engine acceptance"
+            );
+            assert_eq!(vb_w, 0, "wrong-chain: fresh receiver starts at view 0");
+            assert_eq!(va_w, 0, "wrong-chain: NO view change");
+        }
+
         #[test]
         fn run422_tc_target_view_authenticated_newview_refuses_then_retries() {
             let fixture = make_fixture(4);
