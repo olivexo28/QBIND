@@ -162,6 +162,17 @@ jobs:
           done
           echo "R220/R223/R226/R229: all six named restore-fence tests reported exactly 1 passed"
 
+      - name: Default — locked R257 TestNet signer-mode startup-refusal regression (R260)
+        # R260: run the R257 keyless regression (published in R259) in hosted CI so the
+        # TestNet LoopbackTesting startup-refusal guard is exercised across its three
+        # cases. Normal (debug) test profile, same ubuntu-24.04 runner / pinned 1.97.0
+        # toolchain / gcc-12/g++-12 env / --locked as the rest of this job. The passphrase
+        # variable is unset so the permitted encrypted-fs control reaches its distinct
+        # missing-passphrase failure; --test-threads=1 serializes the startup cases.
+        # Required to pass (no continue-on-error). Adds only this step; no other job,
+        # check name, command, trigger, or permission is changed.
+        run: env -u QBIND_VALIDATOR_KEY_PASSPHRASE cargo test -p qbind-node --locked --test r257_testnet_loopback_startup_refusal_regression_tests -- --test-threads=1
+
   # ---------------------------------------------------------------------------
   # `test-utils` configuration. This is the configuration that compiles and runs
   # the T166 harness and the gated observation seam / persistent-execution
