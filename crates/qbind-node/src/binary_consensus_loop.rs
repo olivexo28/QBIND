@@ -14305,6 +14305,94 @@ mod tests {
                     assert_valid_tc(&tc, &ctx);
                 }
             }
+
+            // === R268 (test-only) — two successive valid peer NewViews advance
+            // the SAME receiver twice through the shipping inbound handler, with
+            // NO receiver-local certificate responsible for either advance.
+            //
+            // Same configured roster {0,1,2,3}, same per-validator keys, same
+            // quorum (3-of-4 signed member timeouts), same chain id, and the same
+            // real in-process receive handler (`handle_inbound_consensus_msg`, the
+            // `ConsensusNetMsg::NewView` arm) under the fail-closed `Required`
+            // policy with an authenticated transport origin + a one-to-one
+            // sender-binding gate — the identical verification path used by the
+            // existing single-advance coverage (`run030`, the `final_transition`
+            // tail). The only extension is a SECOND distinct valid peer
+            // certificate delivered to the SAME receiver + engine instance.
+            #[test]
+            fn r268_two_successive_authenticated_peer_newviews_advance_same_receiver_twice() {
+                let fixture = make_fixture(4);
+                let ctx = make_ctx(&fixture, None);
+                let mut engine = make_engine(ValidatorId(0), 4);
+                let mut stats = BinaryConsensusLoopInboundStats::default();
+                let gate = run422_newview_binding_gate(4);
+                let facade = CapturingFacade::new();
+
+                // Two DISTINCT valid peer certificates, each an independent 3-of-4
+                // quorum: TC(timeout_view 0) targets view 1, TC(timeout_view 1)
+                // targets view 2.
+                let tc_first = build_valid_tc(&fixture, 0);
+                let tc_second = build_valid_tc(&fixture, 1);
+                assert_eq!((tc_first.timeout_view, tc_first.view), (0, 1));
+                assert_eq!((tc_second.timeout_view, tc_second.view), (1, 2));
+
+                // --- receiver view BEFORE any input ---
+                let view_before = engine.current_view();
+                assert_eq!(view_before, 0);
+                assert_eq!(stats.timeout_certificates_formed, 0);
+
+                // --- FIRST authenticated peer NewView (sender = ValidatorId(1)) ---
+                deliver(
+                    &mut engine,
+                    &mut stats,
+                    &ctx,
+                    ConsensusNetMsg::NewView(bincode::serialize(&tc_first).unwrap()),
+                    ValidatorId(1),
+                    &gate,
+                    &facade,
+                );
+                // --- receiver view BETWEEN the two inputs ---
+                let view_between = engine.current_view();
+
+                // --- SECOND authenticated peer NewView (sender = ValidatorId(1)) ---
+                deliver(
+                    &mut engine,
+                    &mut stats,
+                    &ctx,
+                    ConsensusNetMsg::NewView(bincode::serialize(&tc_second).unwrap()),
+                    ValidatorId(1),
+                    &gate,
+                    &facade,
+                );
+                // --- receiver view AFTER both inputs ---
+                let view_after = engine.current_view();
+
+                // Both inputs passed verification AND engine acceptance.
+                assert_eq!(stats.inbound_newview_verify_accepted, 2);
+                assert_eq!(stats.inbound_newview_verify_rejected_total, 0);
+                assert_eq!(stats.inbound_new_views_delivered, 2);
+                assert_eq!(stats.inbound_newview_engine_accepted, 2);
+
+                // Each input DIRECTLY caused its corresponding single-step change.
+                assert_eq!(view_before, 0);
+                assert_eq!(view_between, 1); // first NewView: 0 -> 1
+                assert_eq!(view_after, 2); // second NewView: 1 -> 2
+
+                // Both advances are attributed to verified inbound TCs...
+                assert_eq!(stats.view_advances_due_to_verified_tc, 2);
+                assert_eq!(stats.view_timeout_advances, 2);
+                // ...and NO receiver-local certificate is responsible for either
+                // advance: the receiver self-formed zero TimeoutCertificates and
+                // emitted no timeout of its own in either transition.
+                assert_eq!(stats.timeout_certificates_formed, 0);
+                assert_eq!(stats.view_timeouts_emitted, 0);
+                assert!(!engine.timeout_emitted_in_view());
+
+                // The sender-binding gate accepted exactly the two authenticated
+                // NewViews; no sender-binding rejection occurred.
+                assert_eq!(gate.metrics().accepted(), 2);
+                assert_eq!(stats.inbound_sender_binding_rejected_total, 0);
+            }
         }
 
         #[test]
