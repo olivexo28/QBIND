@@ -123,10 +123,17 @@ pub struct HandshakeResult<'a> {
     ///   never derived from the dial address or any self-asserted field.
     /// - Server side: Always None.
     pub server_node_id: Option<[u8; 32]>,
-    /// Whether mutual authentication was performed.
+    /// Whether this side treats the session as mutually authenticated.
     ///
-    /// True if client certificate was verified successfully.
-    /// False for server-auth only mode.
+    /// Role-dependent provenance (see `handle_client_init` /
+    /// `handle_server_accept`):
+    /// - Server side: `true` only when a presented client certificate was
+    ///   actually verified under `Required`/`Optional`; `false` under
+    ///   `Disabled` or server-auth-only mode.
+    /// - Client side: `true` iff THIS node sent a nonempty v2 client
+    ///   certificate (and verified the server leaf). It does NOT attest that
+    ///   the listener verified this node's client cert — the client cannot
+    ///   observe the listener's `MutualAuthMode` from the handshake.
     pub mutual_auth_complete: bool,
 }
 
@@ -534,7 +541,10 @@ impl ClientHandshake {
         let session = AeadSession::new(crypto, client_init.aead_suite_id, keys)?;
 
         // M8: Client side doesn't have client_node_id (that's server's view of client)
-        // Mutual auth is considered complete if we sent a client cert (v2 protocol)
+        // Client-side `mutual_auth_complete` records only that WE sent a nonempty
+        // v2 client cert (and, above, verified the server's full delegation cert).
+        // It does NOT attest that the listener verified our client cert — the
+        // client cannot observe the listener's MutualAuthMode from the handshake.
         let mutual_auth_complete = client_init.version >= PROTOCOL_VERSION_2 
             && !client_init.client_cert.is_empty();
 
