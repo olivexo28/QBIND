@@ -173,6 +173,55 @@ jobs:
         # check name, command, trigger, or permission is changed.
         run: env -u QBIND_VALIDATOR_KEY_PASSPHRASE cargo test -p qbind-node --locked --test r257_testnet_loopback_startup_refusal_regression_tests -- --test-threads=1
 
+      - name: Default — locked R290 publication-counter API boundary control (R291)
+        # R291: the pinned library suite above (`cargo test -p qbind-node --lib
+        # --locked`) runs the R289 library tests, but the R290 downstream
+        # publication-counter API boundary control lives in the integration target
+        # `tests/r290_counter_api_boundary.rs`. This workflow runs only the library
+        # suite and enumerated `--test` targets (it never discovers tests), so that
+        # target was never built or run — a coverage gap for the reviewed R290 API
+        # boundary. This step closes it on the same ubuntu-24.04 runner, pinned
+        # 1.97.0 toolchain, gcc-12/g++-12 env and `--locked` as the rest of this job.
+        #
+        # It builds the target as a SEPARATE crate against qbind-node's PUBLIC API
+        # and runs the POSITIVE external-crate read-only control
+        # (`r290_public_numeric_read_is_reachable_downstream`): the public
+        # `active_peer_publications_total() -> u64` read remains reachable
+        # downstream and the render exposes exactly one unlabeled series. The ENTIRE
+        # target is run with no case filter, no `continue-on-error`, and no weakened
+        # assertion — required to pass (cargo's non-zero exit fails the step). Adds
+        # only this step; it changes no other job, check name, command, trigger, or
+        # permission, and does not disturb the R257 step above.
+        #
+        # Note: the before/after E0624 negative probe (that the writable
+        # `pub(crate)` operations are unavailable from an external crate) is NOT run
+        # by this step; it remains separate audit evidence.
+        run: cargo test -p qbind-node --locked --test r290_counter_api_boundary
+
+      - name: Default — locked downstream API-boundary doctests (R292)
+        # R292: the R291 step above runs the POSITIVE external-crate read-only
+        # control for the R290 publication-counter API boundary, but it would still
+        # pass if EITHER writable method were widened from `pub(crate)` to `pub`.
+        # This step closes that regression gap with rustdoc doctests, each compiled
+        # as a SEPARATE crate against qbind-node's PUBLIC API (the downstream view):
+        #   * a positive control (runs) — the public `active_peer_publications_total`
+        #     read is reachable downstream; this is the shared scaffolding
+        #     (imports/types/read) whose success means a negative guard below can
+        #     only fail for the intended privacy reason, not an unrelated error;
+        #   * two independent `compile_fail` guards, one per writable method
+        #     (`P2pMetrics::active_peer_publications_counter` and
+        #     `TcpKemTlsP2pService::set_active_peer_publications_counter`), each of
+        #     which MUST fail to compile from the external crate because the method
+        #     is `pub(crate)`. Widening either method to `pub` makes its guard
+        #     compile, which makes this doctest run FAIL — the R292 sensitivity
+        #     property that makes the gap a real regression test.
+        # Runs the WHOLE doc-test set (no filter; rustdoc discovers every snippet),
+        # required to pass (no continue-on-error), on the same ubuntu-24.04 runner,
+        # pinned 1.97.0 toolchain, gcc-12/g++-12 env and `--locked` as the rest of
+        # this job. Adds only this step; it changes no other job, check name,
+        # trigger or permission, and does not disturb the R257 or R291 steps.
+        run: cargo test -p qbind-node --doc --locked
+
   # ---------------------------------------------------------------------------
   # `test-utils` configuration. This is the configuration that compiles and runs
   # the T166 harness and the gated observation seam / persistent-execution

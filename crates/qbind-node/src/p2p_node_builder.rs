@@ -1471,6 +1471,11 @@ impl P2pNodeBuilder {
         if let Some(sink) = self.peer_candidate_wire_sink.as_ref() {
             p2p_service.set_peer_candidate_wire_frame_sink(Arc::clone(sink));
         }
+        // R289: the active-peer-publications counter is installed below, from the
+        // builder's SELECTED `metrics` object (`let metrics = …`), so BOTH
+        // caller-supplied and default-created node contexts share one counter.
+        // (R288 installed it here, gated on a caller-supplied `with_p2p_metrics`,
+        // which left default-constructed contexts unwired.)
 
         // B8/B12: install the listener-side identity resolver.
         //
@@ -1704,6 +1709,32 @@ impl P2pNodeBuilder {
             .p2p_metrics
             .clone()
             .unwrap_or_else(|| Arc::new(P2pMetrics::new()));
+
+        // R288/R289: share the exporter's authoritative active-peer-publications
+        // counter with the transport registry, so every active-map insertion is
+        // reflected in the ordinary `/metrics` response
+        // (`qbind_p2p_active_peer_publications_total`, rendered by
+        // `NodeMetrics::format_metrics` -> `self.p2p.format_metrics()`).
+        //
+        // R289: install from the builder's SELECTED `metrics` object above — the
+        // caller-supplied `Arc<P2pMetrics>` (`with_p2p_metrics`) OR the
+        // default-created instance — NOT only when a caller supplied one. This
+        // is exactly the `Arc<P2pMetrics>` returned in the `P2pNodeContext`
+        // below, so the returned context's exporter and the transport registry
+        // increment/read ONE counter in BOTH construction modes. It closes the
+        // R288 gap where a default-constructed context (no `with_p2p_metrics`)
+        // returned an exporter whose counter was never shared with the registry.
+        //
+        // Installed here, before `p2p_service.start().await?` below (which
+        // launches the accept loop and `subscribe()`), i.e. before the first
+        // peer can publish. Installation is internal to this builder; the only
+        // writable access to the shared counter is the registry's own
+        // `fetch_add` at the active-map insertion site (there is no external
+        // value setter). The counter is monotonic for the lifetime of the
+        // process and is never reset; a `u64` wrap is treated as unreachable
+        // under any realistic peer-publication volume.
+        p2p_service
+            .set_active_peer_publications_counter(metrics.active_peer_publications_counter());
 
         // Run 362: install the runtime-owned abuse/DoS connection-rate limiter
         // (if the operator enabled it) BEFORE `start()` so the very first
@@ -2287,7 +2318,7 @@ impl SimpleValidatorNodeMapping {
 // ============================================================================
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::consensus_net_p2p::ValidatorNodeMapping;
     use crate::node_config::{
@@ -2296,7 +2327,11 @@ mod tests {
     use qbind_ledger::{FeeDistributionPolicy, MonetaryMode, SeigniorageSplit};
     use qbind_types::NetworkEnvironment;
 
-    fn make_test_config() -> NodeConfig {
+    // R289: `pub(crate)` so the `p2p_tcp` test module can build a real node
+    // context through `P2pNodeBuilder::build` and exercise the builder's own
+    // active-peer-publication counter wiring in BOTH construction modes. Test
+    // infrastructure only (`#[cfg(test)]`); not compiled into the release binary.
+    pub(crate) fn make_test_config() -> NodeConfig {
         NodeConfig {
             environment: NetworkEnvironment::Testnet,
             execution_profile: crate::node_config::ExecutionProfile::VmV0,
