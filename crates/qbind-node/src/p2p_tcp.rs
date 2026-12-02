@@ -570,6 +570,15 @@ struct PeerRegistry {
     candidates: HashMap<NodeId, Arc<std::net::TcpStream>>,
     closed: bool,
     handshakes: HashMap<u64, Arc<PendingHandshake>>,
+    /// R288: the single authoritative monotonic count of successful active-map
+    /// insertions (every `active.insert`, including a replacement that displaces
+    /// a prior session for the same `NodeId`; origin-present and origin-absent
+    /// alike). Never decremented; retirement leaves it intact. This
+    /// `Arc<AtomicU64>` is SHARED with the exporter (`P2pMetrics`) via
+    /// `TcpKemTlsP2pService::set_active_peer_publications_counter`, so the
+    /// insertion site and the ordinary `/metrics` renderer increment/read one
+    /// counter. Incremented under the registry write lock at the insert site.
+    active_peer_publications_total: Arc<AtomicU64>,
     #[cfg(test)]
     before_publish: Option<Arc<RegistrationPause>>,
     #[cfg(test)]
@@ -1962,6 +1971,15 @@ impl TcpKemTlsP2pService {
                 registry.candidates.remove(&node_id);
                 registry.active.insert(node_id, conn);
                 connections_current.store(registry.active.len() as u64, Ordering::Relaxed);
+                // R288: count every successful active-map insertion exactly
+                // once (including a replacement displacing a prior session;
+                // origin-present and origin-absent alike). Monotonic: retirement
+                // never decrements it. Incremented under the same registry write
+                // lock as `active.insert`, on the shared `Arc<AtomicU64>` the
+                // exporter renders, so the ordinary /metrics response reflects it.
+                registry
+                    .active_peer_publications_total
+                    .fetch_add(1, Ordering::Relaxed);
                 reservation.armed = false;
             }
         }
@@ -2610,6 +2628,61 @@ impl TcpKemTlsP2pService {
     /// under the registry write lock; it is an atomic instantaneous snapshot.
     pub fn connections_current(&self) -> u64 {
         self.connections_current.load(Ordering::Relaxed)
+    }
+
+    /// R288: monotonic total of successful active-peer-registry insertions
+    /// (every `active.insert`, including replacement). Unlike
+    /// `connections_current()` (a gauge equal to `active.len()`), this never
+    /// decreases, so a peer that registers and retires between two metric
+    /// samples still leaves this total one higher. Reads the shared counter.
+    ///
+    /// R292 — downstream (external-crate) API boundary, enforced by rustdoc
+    /// doctest run by `cargo test -p qbind-node --doc` (compiled as a SEPARATE
+    /// crate against qbind-node's public API). The WRITABLE rebind
+    /// [`TcpKemTlsP2pService::set_active_peer_publications_counter`] is
+    /// `pub(crate)` and must NOT be reachable from an external crate. The first
+    /// line binds THIS public read as a fn pointer (so the type import and public
+    /// read are known to resolve); the snippet then fails to compile ONLY because
+    /// the rebind is private. Verified by the R292 sensitivity mutation: widening
+    /// the method to `pub` makes this snippet compile, which makes this
+    /// `compile_fail` doctest FAIL. (On rustdoc 1.97.0 the `E0624` annotation is
+    /// advisory — doctest error codes are not enforced — so the guarantee rests
+    /// on the sibling positive control on `P2pMetrics::active_peer_publications_total`
+    /// and that mutation.)
+    ///
+    /// ```compile_fail,E0624
+    /// use std::sync::atomic::AtomicU64;
+    /// use std::sync::Arc;
+    /// use qbind_node::p2p_tcp::TcpKemTlsP2pService;
+    /// let _read: fn(&TcpKemTlsP2pService) -> u64 =
+    ///     TcpKemTlsP2pService::active_peer_publications_total;
+    /// fn probe(s: &TcpKemTlsP2pService, c: Arc<AtomicU64>) {
+    ///     s.set_active_peer_publications_counter(c);
+    /// }
+    /// ```
+    pub fn active_peer_publications_total(&self) -> u64 {
+        self.peers
+            .read()
+            .active_peer_publications_total
+            .load(Ordering::Relaxed)
+    }
+
+    /// R288: install the shared `Arc<AtomicU64>` publications counter (from
+    /// `P2pMetrics::active_peer_publications_counter`) so the active-map
+    /// insertion site and the ordinary `/metrics` renderer increment/read ONE
+    /// authoritative counter. The node calls this in `P2pNodeBuilder::build`
+    /// before the accept loop / subscribe, i.e. before the first peer can
+    /// publish. Shares the `Arc`; it never resets the count.
+    ///
+    /// R290: `pub(crate)` — rebinding the registry counter is an internal
+    /// construction step, not part of the public API. Only `P2pNodeBuilder::build`
+    /// calls it, and it does so on the owned service BEFORE the service is wrapped
+    /// in an `Arc` and placed in the returned `P2pNodeContext` — so installation
+    /// is complete before the built service is shared. A downstream caller
+    /// holding the returned context cannot rebind the counter; the public surface
+    /// is the read-only `active_peer_publications_total(&self) -> u64`.
+    pub(crate) fn set_active_peer_publications_counter(&self, counter: Arc<AtomicU64>) {
+        self.peers.write().active_peer_publications_total = counter;
     }
 
     /// Get total bytes sent.
@@ -4723,5 +4796,262 @@ mod peer_retirement_tests {
     #[tokio::test]
     async fn outbound_retry_cancellation_retains_handshake_owner() {
         outbound_entry_cancellation(true).await;
+    }
+
+    // ============== R288: active-peer-publication counter (single series) ======
+    // Correction of R287: the ordinary `NodeMetrics` render reflects every
+    // active-map insertion via ONE shared counter
+    // `qbind_p2p_active_peer_publications_total`, connected to the insertion site
+    // through the production method `set_active_peer_publications_counter`
+    // (the node wires it in `P2pNodeBuilder::build`). No metric value is set
+    // manually; the counter moves only via real insertions.
+
+    fn r288_pub_line(text: &str) -> u64 {
+        text.lines()
+            .find_map(|l| l.strip_prefix("qbind_p2p_active_peer_publications_total "))
+            .expect("publications line present in ordinary render")
+            .trim()
+            .parse()
+            .expect("u64")
+    }
+
+    /// Positive insertion is reflected in the ordinary `NodeMetrics` render used
+    /// by the HTTP handler; it survives retirement (gauge back to 0, total stays
+    /// 1); an origin-absent insertion (register passes `None`) is counted.
+    #[tokio::test]
+    async fn r288_ordinary_metrics_reflects_insertion_and_survives_retirement() {
+        let nm = crate::metrics::NodeMetrics::new();
+        let svc = service();
+        svc.set_active_peer_publications_counter(nm.p2p_arc().active_peer_publications_counter());
+        let harness = Harness::for_service(&svc);
+
+        assert_eq!(r288_pub_line(&nm.format_metrics()), 0);
+
+        let id = node_id(91);
+        let (local, remote) = pair_channels(true);
+        harness.register(id, local).await.unwrap();
+        assert_eq!(r288_pub_line(&nm.format_metrics()), 1);
+        assert_eq!(svc.connections_current(), 1);
+
+        drop(remote);
+        harness.wait_until_retired(id).await;
+        assert_eq!(svc.connections_current(), 0);
+        assert_eq!(r288_pub_line(&nm.format_metrics()), 1);
+    }
+
+    /// Both origin-present and origin-absent insertions increment the one series.
+    #[tokio::test]
+    async fn r288_counts_origin_present_and_absent() {
+        let nm = crate::metrics::NodeMetrics::new();
+        let svc = service();
+        svc.set_active_peer_publications_counter(nm.p2p_arc().active_peer_publications_counter());
+        let harness = Harness::for_service(&svc);
+
+        let origin = AuthenticatedConsensusOrigin::new(
+            node_id(92),
+            qbind_consensus::ids::ValidatorId::new(7),
+        );
+        let (lv, _rv) = pair_channels(true);
+        TcpKemTlsP2pService::spawn_peer_handlers(
+            node_id(92),
+            lv,
+            Arc::clone(&harness.peers),
+            harness.inbound_tx.clone(),
+            Arc::clone(&harness.connections_current),
+            Arc::clone(&harness.bytes_received),
+            Arc::clone(&harness.peer_candidate_wire_sink),
+            Arc::clone(&harness.inbound_per_peer_limiter),
+            Some(origin),
+        )
+        .await
+        .unwrap();
+        assert_eq!(r288_pub_line(&nm.format_metrics()), 1);
+
+        let (ln, _rn) = pair_channels(true);
+        harness.register(node_id(93), ln).await.unwrap();
+        assert_eq!(r288_pub_line(&nm.format_metrics()), 2);
+    }
+
+    /// Replacement of a still-active peer is a fresh insertion: the ordinary
+    /// render goes 1 -> 2 while the gauge stays at one active entry.
+    #[tokio::test]
+    async fn r288_replacement_of_still_active_peer_counts() {
+        let nm = crate::metrics::NodeMetrics::new();
+        let svc = service();
+        svc.set_active_peer_publications_counter(nm.p2p_arc().active_peer_publications_counter());
+        let harness = Harness::for_service(&svc);
+        let id = node_id(94);
+
+        let (old_local, _old_remote) = pair_channels(true);
+        harness.register(id, old_local).await.unwrap();
+        assert_eq!(r288_pub_line(&nm.format_metrics()), 1);
+        assert_eq!(svc.connections_current(), 1);
+
+        // Replace the STILL-ACTIVE peer (old remote held open) via the existing
+        // replacement path; this is a second active-map insertion.
+        let (new_local, _new_remote) = pair_channels(true);
+        harness.register(id, new_local).await.unwrap();
+        assert_eq!(r288_pub_line(&nm.format_metrics()), 2);
+        assert_eq!(svc.connections_current(), 1);
+    }
+
+    // ---- R289: builder-mode active-peer-publication wiring ----
+    //
+    // R288 connected the single `qbind_p2p_active_peer_publications_total`
+    // counter from the registry insertion site to the ordinary `NodeMetrics`
+    // render, but `P2pNodeBuilder::build` installed it ONLY when a caller
+    // supplied an `Arc<P2pMetrics>` via `with_p2p_metrics`. A node context built
+    // the DEFAULT way (no `with_p2p_metrics`) therefore returned an exporter
+    // whose counter was never shared with the transport registry, so its
+    // ordinary `/metrics` render could never move. R289 installs the counter
+    // from the builder's SELECTED metrics object (caller-supplied OR the
+    // default-created one), before the transport starts, so BOTH supported
+    // construction modes reflect a real insertion.
+    //
+    // Unlike the `r288_*` unit tests above (which install the counter directly
+    // from test code via `set_active_peer_publications_counter`), these tests
+    // drive the real `P2pNodeBuilder::build` and a real active-map insertion via
+    // the existing `Harness` fixture, and NEVER install the counter themselves.
+    // The only wiring under test is the builder's own.
+
+    /// R289 — failing-first on R288, green after the builder fix. A node context
+    /// built the DEFAULT way (no `with_p2p_metrics`) must reflect a real
+    /// active-map insertion in the RETURNED CONTEXT's exporter, with no test-side
+    /// counter install. On R288 the service registry records the insertion
+    /// (count 1) while the returned `ctx.metrics` exporter renders 0 (the counter
+    /// was never shared); after R289 both read 1.
+    #[tokio::test]
+    async fn r289_default_mode_returned_context_exporter_reflects_insertion() {
+        let config = crate::p2p_node_builder::tests::make_test_config();
+        let ctx = crate::p2p_node_builder::P2pNodeBuilder::new()
+            .with_num_validators(1)
+            .build(&config, 0)
+            .await
+            .expect("default-mode build");
+
+        assert_eq!(
+            r288_pub_line(&ctx.metrics.format_metrics()),
+            0,
+            "returned-context exporter starts at zero"
+        );
+
+        // One real insertion on the returned service, via the existing fixture.
+        let harness = Harness::for_service(&ctx.p2p_service);
+        let (local, _remote) = pair_channels(true);
+        harness
+            .register(node_id(0x51), local)
+            .await
+            .expect("register inserts exactly one active peer");
+
+        // Read the service (registry) count and the exact exported sample while
+        // the inserted peer is still active, BEFORE editing production code.
+        let service_count = ctx.p2p_service.active_peer_publications_total();
+        let exported = r288_pub_line(&ctx.metrics.format_metrics());
+        eprintln!(
+            "R289 default-mode build: registry/service count = {service_count}, \
+             returned-context exported count = {exported}"
+        );
+        assert_eq!(service_count, 1, "the real registry recorded the insertion");
+        assert_eq!(
+            exported, 1,
+            "the returned context's exporter must reflect the insertion \
+             (on R288 this was 0: the default-mode build never shared the counter)"
+        );
+
+        drop(_remote);
+        crate::p2p_node_builder::P2pNodeBuilder::shutdown(ctx)
+            .await
+            .expect("clean shutdown");
+    }
+
+    /// R289 — the new default-mode install path must not regress the supplied
+    /// path. A node context built WITH `with_p2p_metrics(node_metrics.p2p_arc())`
+    /// must reflect a real insertion in the ORDINARY node renderer
+    /// (`NodeMetrics::format_metrics`, the HTTP handler's path), again with no
+    /// test-side counter install.
+    #[tokio::test]
+    async fn r289_supplied_mode_node_renderer_reflects_insertion() {
+        let node_metrics = crate::metrics::NodeMetrics::new();
+        let config = crate::p2p_node_builder::tests::make_test_config();
+        let ctx = crate::p2p_node_builder::P2pNodeBuilder::new()
+            .with_num_validators(1)
+            .with_p2p_metrics(node_metrics.p2p_arc())
+            .build(&config, 0)
+            .await
+            .expect("supplied-mode build");
+
+        assert_eq!(
+            r288_pub_line(&node_metrics.format_metrics()),
+            0,
+            "ordinary node renderer starts at zero"
+        );
+
+        let harness = Harness::for_service(&ctx.p2p_service);
+        let (local, _remote) = pair_channels(true);
+        harness
+            .register(node_id(0x52), local)
+            .await
+            .expect("register inserts exactly one active peer");
+
+        assert_eq!(
+            r288_pub_line(&node_metrics.format_metrics()),
+            1,
+            "the ordinary node renderer must reflect the insertion"
+        );
+        assert_eq!(ctx.p2p_service.active_peer_publications_total(), 1);
+
+        drop(_remote);
+        crate::p2p_node_builder::P2pNodeBuilder::shutdown(ctx)
+            .await
+            .expect("clean shutdown");
+    }
+
+    /// R289 — replaces R288's fixed dead-port dial with a CONTROLLED pre-insertion
+    /// refusal. With the registry fenced closed, the registration path refuses
+    /// before the active-map insert with an explicit cause; the monotonic total
+    /// stays 0 in BOTH the service registry and the returned-context exporter.
+    #[tokio::test]
+    async fn r289_controlled_pre_insertion_refusal_leaves_total_unchanged() {
+        let config = crate::p2p_node_builder::tests::make_test_config();
+        let ctx = crate::p2p_node_builder::P2pNodeBuilder::new()
+            .with_num_validators(1)
+            .build(&config, 0)
+            .await
+            .expect("default-mode build");
+
+        assert_eq!(r288_pub_line(&ctx.metrics.format_metrics()), 0);
+        let before = ctx.p2p_service.active_peer_publications_total();
+
+        // Deterministically fence the registry so registration refuses BEFORE the
+        // active-map insert with a known cause (not an environment-dependent
+        // connect error).
+        ctx.p2p_service.peers.write().closed = true;
+
+        let harness = Harness::for_service(&ctx.p2p_service);
+        let (local, _remote) = pair_channels(true);
+        let err = harness
+            .register(node_id(0x53), local)
+            .await
+            .expect_err("a fenced registry must refuse registration before insertion");
+        assert!(
+            matches!(&err, P2pTransportError::SessionRetirement(m)
+                if m.contains("service shutdown refuses registration")),
+            "pre-insertion refusal must carry the fenced-registration cause; got: {err:?}"
+        );
+
+        assert_eq!(
+            ctx.p2p_service.active_peer_publications_total(),
+            before,
+            "a refused registration must not move the monotonic total"
+        );
+        assert_eq!(ctx.p2p_service.active_peer_publications_total(), 0);
+        assert_eq!(
+            r288_pub_line(&ctx.metrics.format_metrics()),
+            0,
+            "the returned-context exporter stays at 0 on a pre-insertion refusal"
+        );
+
+        drop(_remote);
+        drop(ctx); // registry already fenced; release it
     }
 }

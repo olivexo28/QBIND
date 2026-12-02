@@ -5923,6 +5923,12 @@ fn data_dir_free_bytes(_path: &std::path::Path) -> Option<u64> {
 #[derive(Debug, Default)]
 pub struct P2pMetrics {
     connections_current: AtomicU64,
+    /// R288: the single authoritative monotonic count of active-peer-registry
+    /// insertions. This same `Arc<AtomicU64>` is shared with the transport
+    /// registry via `TcpKemTlsP2pService::set_active_peer_publications_counter`,
+    /// so the insertion site and this exporter increment/read ONE counter — no
+    /// mirror, no setter. Rendered as `qbind_p2p_active_peer_publications_total`.
+    active_peer_publications_total: Arc<AtomicU64>,
     bytes_sent_total: AtomicU64,
     bytes_received_total: AtomicU64,
     messages_sent_consensus: AtomicU64,
@@ -6490,6 +6496,65 @@ impl P2pMetrics {
         self.connections_current.store(count, Ordering::Relaxed);
     }
 
+    /// R288: current value of the authoritative active-peer-publications total.
+    ///
+    /// R292 — downstream (external-crate) API boundary, enforced by rustdoc
+    /// doctests run by `cargo test -p qbind-node --doc` (each doctest is compiled
+    /// as a SEPARATE crate against qbind-node's public API — the downstream view).
+    ///
+    /// Positive control (runs): an ordinary downstream caller constructs the
+    /// exporter, holds `Arc<P2pMetrics>`, and reads this public `u64`. This proves
+    /// the imports, types and public read all work, so a failure of the negative
+    /// guard below cannot be an unrelated compile error on the shared scaffolding.
+    ///
+    /// ```
+    /// use qbind_node::NodeMetrics;
+    /// let nm = NodeMetrics::new();
+    /// let p = nm.p2p_arc();
+    /// let v: u64 = p.active_peer_publications_total();
+    /// assert_eq!(v, 0);
+    /// ```
+    ///
+    /// Negative guard (R290 boundary): the WRITABLE counter handle
+    /// [`P2pMetrics::active_peer_publications_counter`] is `pub(crate)` and must
+    /// NOT be reachable from an external crate. The first line binds the PUBLIC
+    /// read as a fn pointer (so the type import and public read are known to
+    /// resolve); the snippet then fails to compile ONLY because obtaining the
+    /// writable atomic is private. Verified by the R292 sensitivity mutation:
+    /// widening the method to `pub` makes this snippet compile, which makes this
+    /// `compile_fail` doctest FAIL. (On rustdoc 1.97.0 the `E0624` annotation is
+    /// advisory — the toolchain does not enforce doctest error codes — so the
+    /// guarantee rests on the passing positive control above and that mutation.)
+    ///
+    /// ```compile_fail,E0624
+    /// use std::sync::atomic::AtomicU64;
+    /// use std::sync::Arc;
+    /// use qbind_node::P2pMetrics;
+    /// let _read: fn(&P2pMetrics) -> u64 = P2pMetrics::active_peer_publications_total;
+    /// fn probe(m: &P2pMetrics) -> Arc<AtomicU64> {
+    ///     m.active_peer_publications_counter()
+    /// }
+    /// ```
+    pub fn active_peer_publications_total(&self) -> u64 {
+        self.active_peer_publications_total.load(Ordering::Relaxed)
+    }
+
+    /// R288: a clone of the shared `Arc<AtomicU64>` publications counter, to be
+    /// installed into the transport registry via
+    /// `TcpKemTlsP2pService::set_active_peer_publications_counter` so the
+    /// insertion site increments the exact counter this exporter renders. No
+    /// settable mirror exists; the value only moves via real insertions.
+    ///
+    /// R290: `pub(crate)` — this hands out a WRITABLE handle to the counter and
+    /// is therefore not part of the public API. Only the in-crate builder
+    /// (`P2pNodeBuilder::build`) uses it, to install the counter into the
+    /// transport registry before the built service is shared. Downstream
+    /// callers get the read-only `active_peer_publications_total(&self) -> u64`
+    /// instead; there is no public accessor that yields a writable atomic.
+    pub(crate) fn active_peer_publications_counter(&self) -> Arc<AtomicU64> {
+        Arc::clone(&self.active_peer_publications_total)
+    }
+
     /// Get total bytes sent over P2P.
     pub fn bytes_sent_total(&self) -> u64 {
         self.bytes_sent_total.load(Ordering::Relaxed)
@@ -6971,6 +7036,10 @@ impl P2pMetrics {
         output.push_str(&format!(
             "qbind_p2p_connections_current {}\n",
             self.connections_current()
+        ));
+        output.push_str(&format!(
+            "qbind_p2p_active_peer_publications_total {}\n",
+            self.active_peer_publications_total()
         ));
         output.push_str(&format!(
             "qbind_p2p_bytes_sent_total {}\n",
