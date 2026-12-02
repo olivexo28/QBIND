@@ -3068,7 +3068,18 @@ in §10):**
   TestNet/MainNet, MUST NOT be combined with `--p2p-trust-bundle`.
 - `--p2p-leaf-cert <PATH>` / `--p2p-leaf-cert-key <PATH>` —
   validator's leaf delegation cert and matching ML-KEM-768 secret.
-- `--p2p-mutual-auth required` — production setting.
+- `--p2p-mutual-auth required` — production setting. The shipping binary
+  defaults to `disabled` when this flag/env is absent or unparseable. The flag
+  is role-asymmetric: on a dialer it governs whether this node presents its own
+  client cert (and whether the client-side `authenticated` flag is set, from
+  that presentation plus server-leaf verification), while on a listener it
+  governs whether this node actually verifies a presented client cert. A
+  `required` dialer against a `disabled` listener can still establish the KEMTLS
+  transport (server-auth completes and the dialer may transport-register the
+  peer), but the `disabled` listener derives no verified inbound consensus
+  origin for that dialer and so fails closed on its consensus
+  (`qbind_consensus_binding_total{result="missing_origin"}`). Run both consensus
+  peers with `required` for authenticated consensus.
 - `--data-dir <PATH>` — REQUIRED for the sequence persistence file
   on TestNet/MainNet.
 - `--p2p-trust-bundle-reload-check <PATH>` *(hidden; Run 069)* —

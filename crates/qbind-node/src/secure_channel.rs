@@ -173,8 +173,13 @@ pub struct VerifiedServerIdentity {
     pub node_id: [u8; 32],
     /// `validator_id` field of the verified server certificate.
     pub validator_id: [u8; 32],
-    /// Whether mutual authentication completed for this session (client cert
-    /// presented and the server's `MutualAuthMode` was not `Disabled`).
+    /// Dialer-side flag: `true` iff THIS node (the client) presented a nonempty
+    /// v2 client cert AND verified the server's full delegation cert (the
+    /// `node_id`/`validator_id` above). It records client-cert *presentation*
+    /// plus server-identity verification — NOT that the listener verified this
+    /// node's client cert (the client cannot observe the listener's
+    /// `MutualAuthMode`). Server-identity verification and the NodeId/VID
+    /// binding are carried by the `node_id`/`validator_id` fields above.
     pub authenticated: bool,
 }
 
