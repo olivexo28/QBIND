@@ -198,6 +198,21 @@ jobs:
         # by this step; it remains separate audit evidence.
         run: cargo test -p qbind-node --locked --test r290_counter_api_boundary
 
+      - name: Default — locked R304 client-root refusal and certificate controls (R375)
+        # Whole qbind-net targets, required in the existing default CI check.
+        # R371 must retain all 11 refusal/control cases; controls must run, not skip.
+        run: |
+          set -euo pipefail
+          for target in r371_rootless_empty_root_refusal_regression m8_mutual_auth_tests run_044_cert_verify_metrics_tests run_045_cert_validity_tests run_052_leaf_revocation_handshake_tests; do
+            log="${RUNNER_TEMP}/r375-${target}.log"
+            cargo test -p qbind-net --locked --test "${target}" -- --test-threads=1 2>&1 | tee "${log}"
+            if [ "${target}" = "r371_rootless_empty_root_refusal_regression" ]; then
+              grep -Eq '^test result: ok\. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;' "${log}" || { echo "FATAL: R371 target did not report 11 passed, 0 failed/ignored/filtered"; exit 1; }
+            else
+              grep -Eq '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;' "${log}" || { echo "FATAL: ${target} did not run a nonempty fully passing target"; exit 1; }
+            fi
+          done
+
       - name: Default — locked downstream API-boundary doctests (R292)
         # R292: the R291 step above runs the POSITIVE external-crate read-only
         # control for the R290 publication-counter API boundary, but it would still
