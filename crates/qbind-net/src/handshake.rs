@@ -1165,34 +1165,54 @@ impl ServerHandshake {
                 }
             }
         } else {
-            // No trusted roots configured - for testing, we accept any cert
-            // but production should always configure trusted roots
-            // Use an empty vec which will cause signature verification to fail
-            // unless the test provides a valid self-signed cert
+            // R372 (R304 fail-closed): no trusted client roots are configured,
+            // so there is no usable root to verify a presented client cert
+            // against. Produce an empty `root_pk` and let the empty-root
+            // rejection below fail closed, rather than skipping verification
+            // and accepting an unverified cert.
             Vec::new()
         };
 
-        // 3) Verify the certificate signature
-        if !root_pk.is_empty() {
-            if let Err(e) =
-                verify_delegation_cert(self.cfg.crypto.as_ref(), &cert, &root_pk)
-            {
-                if let Some(s) = sink {
-                    match &e {
-                        NetError::UnsupportedSuite(_) => s.inc_rejected_wrong_suite(),
-                        // Run 045: validity-window failures map to the
-                        // already-wired `inc_rejected_expired` boundary.
-                        NetError::ClientCertInvalid(
-                            "cert expired"
-                            | "cert not yet valid"
-                            | "cert invalid validity window",
-                        ) => s.inc_rejected_expired(),
-                        NetError::KeySchedule(_) => s.inc_rejected_bad_signature(),
-                        _ => s.inc_rejected_bad_signature(),
-                    }
-                }
-                return Err(e);
+        // 3) R372 (R304 fail-closed): a missing / empty / unrecognized usable
+        // trusted root MUST fail closed for a cert-bearing Required/Optional
+        // handshake. An empty resolved `root_pk` arises from either
+        // `trusted_client_roots = None` or a resolver that returns
+        // `Some(<empty>)`; in both cases there is no root to verify the
+        // presented cert against, so reject HERE — before any signature/
+        // validity skip, before `inc_accepted`, and before any cert-derived
+        // NodeId or mutual-authenticated result is produced. (The unrecognized
+        // root case — a configured resolver returning `None` — already returned
+        // above.) This reuses the existing `inc_rejected_unknown_root` boundary
+        // and the `ClientCertInvalid("untrusted root")` error exactly once for
+        // the missing/empty/unrecognized usable-root case, adding no new metric
+        // category or error contract.
+        if root_pk.is_empty() {
+            if let Some(s) = sink {
+                s.inc_rejected_unknown_root();
             }
+            return Err(NetError::ClientCertInvalid("untrusted root"));
+        }
+
+        // 4) Verify the certificate signature and validity window against the
+        // (now guaranteed nonempty) trusted root. A nonempty trusted root
+        // always invokes `verify_delegation_cert`; revocation stays downstream
+        // of a verified cert (below).
+        if let Err(e) = verify_delegation_cert(self.cfg.crypto.as_ref(), &cert, &root_pk) {
+            if let Some(s) = sink {
+                match &e {
+                    NetError::UnsupportedSuite(_) => s.inc_rejected_wrong_suite(),
+                    // Run 045: validity-window failures map to the
+                    // already-wired `inc_rejected_expired` boundary.
+                    NetError::ClientCertInvalid(
+                        "cert expired"
+                        | "cert not yet valid"
+                        | "cert invalid validity window",
+                    ) => s.inc_rejected_expired(),
+                    NetError::KeySchedule(_) => s.inc_rejected_bad_signature(),
+                    _ => s.inc_rejected_bad_signature(),
+                }
+            }
+            return Err(e);
         }
 
         // Run 044: all listener-side cert-verification checks at this

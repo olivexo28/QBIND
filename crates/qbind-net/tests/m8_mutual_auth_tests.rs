@@ -740,7 +740,12 @@ fn test_successful_mutual_auth_returns_client_node_id() {
         cookie_config: None,
         local_validator_id: validator_id,
         mutual_auth_mode: MutualAuthMode::Required,
-        trusted_client_roots: None, // No roots = accepts any cert for testing
+        // R372 (R304 fail-closed migration): the listener now rejects a
+        // cert-bearing Required handshake that has no usable trusted root, so
+        // this previously-rootless fixture is given an explicit NONEMPTY,
+        // TEST-GRADE root. This exercises the DummySig verifier path; it is a
+        // test-grade fixture and does NOT assert real cryptographic authentication.
+        trusted_client_roots: Some(TrustedClientRoots::new(|_| Some(vec![0x01u8; 32]))),
         cert_verify_metrics: None,
         leaf_cert_revocations: None,
     };
@@ -1046,7 +1051,11 @@ fn test_transcript_binding_includes_client_cert() {
         cookie_config: None,
         local_validator_id: validator_id,
         mutual_auth_mode: MutualAuthMode::Optional, // Optional to allow both v1 and v2
-        trusted_client_roots: None,
+        // R372 (R304 fail-closed migration): explicit NONEMPTY TEST-GRADE root
+        // so the cert-bearing v2 leg still exercises the verifier path under the
+        // new fail-closed roots. The certless v1 leg is unaffected (no cert →
+        // server-auth only). Test-grade DummySig fixture; not real authentication.
+        trusted_client_roots: Some(TrustedClientRoots::new(|_| Some(vec![0x01u8; 32]))),
         cert_verify_metrics: None,
         leaf_cert_revocations: None,
     };
