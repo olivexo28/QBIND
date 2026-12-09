@@ -37,7 +37,7 @@
 //! | Failure boundary                                                  | Reason method                |
 //! |-------------------------------------------------------------------|------------------------------|
 //! | `NetworkDelegationCert::decode` fails                              | `inc_rejected_malformed`     |
-//! | `trusted_client_roots.lookup` returns `None`                       | `inc_rejected_unknown_root`  |
+//! | No nonempty trusted root (`None` config, lookup miss, or empty key; R372) | `inc_rejected_unknown_root` |
 //! | `verify_delegation_cert` returns `NetError::UnsupportedSuite(_)`   | `inc_rejected_wrong_suite`   |
 //! | `verify_delegation_cert` returns `NetError::KeySchedule("signature verify error")` | `inc_rejected_bad_signature` |
 //! | `verify_delegation_cert` returns `NetError::ClientCertInvalid("cert expired" \| "cert not yet valid" \| "cert invalid validity window")` (Run 045) | `inc_rejected_expired` |
@@ -66,8 +66,9 @@ pub trait CertVerifyMetricsSink: Send + Sync {
     /// signature, validator-id where applicable).
     fn inc_accepted(&self) {}
 
-    /// Called exactly once when verification rejected the cert because
-    /// the cert's `root_key_id` is not in the configured trust set.
+    /// Called exactly once when a presented client cert lacks a nonempty
+    /// trusted root: no configured roots, unrecognized `root_key_id`, or
+    /// an empty root public key returned by the resolver.
     fn inc_rejected_unknown_root(&self) {}
 
     /// Called exactly once when verification rejected the cert because

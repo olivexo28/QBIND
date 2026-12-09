@@ -620,10 +620,9 @@ pub struct ServerHandshakeConfig {
     pub mutual_auth_mode: MutualAuthMode,
     /// Trusted root public keys for verifying client certificates (M8).
     ///
-    /// Maps validator_id to the corresponding root network public key.
-    /// Used to verify client certificates in mutual auth mode.
-    /// If empty, client certs are verified against their embedded root_key_id
-    /// (assumes self-signed or externally-validated certs).
+    /// Resolves the cert's `root_key_id` to a trusted root public key.
+    /// In Required/Optional mode, a presented client cert is rejected
+    /// unless this resolver returns a nonempty root public key.
     pub trusted_client_roots: Option<TrustedClientRoots>,
     /// Run 044: optional cert-verify metrics sink (observability-only).
     ///
@@ -678,11 +677,11 @@ impl TrustedClientRoots {
         (self.lookup_fn)(root_key_id)
     }
 
-    /// Create TrustedClientRoots that trusts any self-signed certificate.
+    /// Helper that trusts no root public keys.
     ///
-    /// This extracts the public key from the certificate itself and uses it
-    /// for verification. Only use this for testing or when external validation
-    /// is performed elsewhere.
+    /// Its resolver always returns `None`; it cannot authenticate a
+    /// self-signed cert in Required/Optional mode. Use an explicitly
+    /// configured trusted-root resolver for certificate authentication.
     pub fn trust_self_signed() -> Self {
         Self::new(|_| None)
     }
@@ -1118,14 +1117,15 @@ impl ServerHandshake {
     /// # Verification Steps
     ///
     /// 1. Parse NetworkDelegationCert from raw bytes (fail-closed on parse error)
-    /// 2. Look up root public key from trusted_client_roots (or use cert's root_key_id)
-    /// 3. Verify signature using the root public key
+    /// 2. Resolve a nonempty trusted root public key by `cert.root_key_id`;
+    ///    reject absent roots, lookup misses, and empty resolved keys.
+    /// 3. Verify the signature and validity window under that root public key.
     ///
     /// # Errors
     ///
     /// - `ClientCertInvalid("parse error")`: Failed to parse certificate
-    /// - `ClientCertInvalid("untrusted root")`: Root key not in trusted list
-    /// - `ClientCertInvalid("signature verify error")`: Signature verification failed
+    /// - `ClientCertInvalid("untrusted root")`: No nonempty trusted root available
+    /// - `KeySchedule("signature verify error")`: Signature verification failed
     ///
     /// # Run 044 (observability-only)
     ///
