@@ -2219,6 +2219,54 @@ async fn main() {
     // candidate dispatch. Normal node startup is never reachable through
     // this code path.
     // ------------------------------------------------------------------
+    // Run 424: refuse covered MainNet mixed resets before destination effects.
+    if args.authority_state_reset
+        && matches!(config.environment, qbind_types::NetworkEnvironment::Mainnet)
+    {
+        let covered_classes = [
+            args.print_genesis_hash.then_some("print-hash"),
+            config.fast_sync_config.is_enabled().then_some("restore"),
+            args.p2p_trust_bundle_reload_check
+                .is_some()
+                .then_some("Run 069"),
+            match (
+                args.p2p_trust_bundle_peer_candidate_check.is_some(),
+                args.p2p_trust_bundle_peer_candidate_validation_enabled,
+            ) {
+                (true, true) => Some("Run 077"),
+                (true, false) => Some("Run 077 (partial: path-only)"),
+                (false, true) => Some("Run 077 (partial: enable-only)"),
+                (false, false) => None,
+            },
+            match (
+                args.p2p_trust_bundle_reload_apply_path.is_some(),
+                args.p2p_trust_bundle_reload_apply_enabled,
+            ) {
+                (true, true) => Some("Run 073"),
+                (true, false) => Some("Run 073 (partial: path-only)"),
+                (false, true) => Some("Run 073 (partial: enable-only)"),
+                (false, false) => None,
+            },
+        ];
+        let class_count = covered_classes.iter().flatten().count();
+        if class_count != 0 {
+            let class_list = covered_classes
+                .iter()
+                .flatten()
+                .copied()
+                .collect::<Vec<_>>()
+                .join(", ");
+            eprintln!(
+                "[run-424] FATAL: MainNet mixed authority-state-reset refused before \
+                 destination effects (class_count={}, multi_class={}): {}.",
+                class_count,
+                class_count >= 2,
+                class_list
+            );
+            std::process::exit(1);
+        }
+    }
+
     if args.authority_state_reset {
         use qbind_node::pqc_authority_state_reset::{
             execute_authority_state_reset, AuthorityResetInputs,
@@ -2370,6 +2418,15 @@ async fn main() {
         }
     }
 
+    // Run 424: refuse resolved MainNet at the ordinary-startup boundary.
+    if matches!(config.environment, qbind_types::NetworkEnvironment::Mainnet) {
+        eprintln!(
+            "[run-424] FATAL: resolved MainNet refused at the ordinary-startup \
+             boundary before boot-genesis verification."
+        );
+        std::process::exit(1);
+    }
+
     // ------------------------------------------------------------------
     // Run 102 — release-binary boot-time canonical genesis verification.
     //
@@ -2499,56 +2556,6 @@ async fn main() {
     // present-no-committed-epoch destination — that write only happens after
     // successful materialization via `persist_restored_snapshot_epoch`).
     // ------------------------------------------------------------------
-    // ------------------------------------------------------------------
-    // Run 422 D7-D8: acquire the advisory exclusive destination lock
-    // (`flock(LOCK_EX | LOCK_NB)` on `<data_dir>/restore.lock`) before any
-    // participating startup/restore decision or protected state use, and hold
-    // it for the remainder of the process (ownership is passed through the
-    // startup path by holding this single binding — never re-acquired). A
-    // competing participating process refuses on contention. Stateless
-    // invocations without a `--data-dir` have no destination to protect and
-    // are left unchanged: no data directory is invented for them. The lock
-    // file is never unlinked or recreated as a signalling / stale-lock act;
-    // the kernel releases it automatically on process death. See
-    // docs/protocol/QBIND_SNAPSHOT_RESTORE_COMPLETION_CONTRACT.md §5.5.
-    // ------------------------------------------------------------------
-    let _destination_lock: Option<qbind_node::restore_completion::DestinationLock> =
-        if let Some(data_dir) = config.data_dir.as_ref() {
-            if let Err(e) = std::fs::create_dir_all(data_dir) {
-                eprintln!(
-                    "[binary] FATAL: Run 422 D7-D8 could not create data_dir {} for the \
-                     advisory exclusive destination lock: {}",
-                    data_dir.display(),
-                    e
-                );
-                std::process::exit(1);
-            }
-            match qbind_node::restore_completion::acquire_destination_lock(data_dir) {
-                Ok(lock) => {
-                    eprintln!(
-                        "[binary] Run 422 D7-D8: acquired advisory exclusive destination \
-                         lock at {}",
-                        lock.path().display()
-                    );
-                    Some(lock)
-                }
-                Err(e) => {
-                    eprintln!(
-                        "[binary] FATAL: Run 422 D7-D8 refused: could not acquire the advisory \
-                         exclusive destination lock: {}. Another participating qbind-node \
-                         process may already own this data directory, or the platform does \
-                         not support the required advisory locking. Refusing to proceed \
-                         without destination ownership. See \
-                         docs/protocol/QBIND_SNAPSHOT_RESTORE_COMPLETION_CONTRACT.md §5.5.",
-                        e
-                    );
-                    std::process::exit(1);
-                }
-            }
-        } else {
-            None
-        };
-
     let restore_requested = config.fast_sync_config.is_enabled();
 
     // Some CLI validation/apply subcommand modes open the canonical
@@ -2615,6 +2622,56 @@ async fn main() {
         );
         std::process::exit(1);
     }
+
+    // ------------------------------------------------------------------
+    // Run 422 D7-D8: acquire the advisory exclusive destination lock
+    // (`flock(LOCK_EX | LOCK_NB)` on `<data_dir>/restore.lock`) before protected
+    // state use, following the pre-lock restore/tool conflict check.
+    // Hold it for the remainder of the process using this single binding
+    // (ownership is never re-acquired on this path). A
+    // competing participating process refuses on contention. Stateless
+    // invocations without a `--data-dir` have no destination to protect and
+    // are left unchanged: no data directory is invented for them. The lock
+    // file is never unlinked or recreated as a signalling / stale-lock act;
+    // the kernel releases it automatically on process death. See
+    // docs/protocol/QBIND_SNAPSHOT_RESTORE_COMPLETION_CONTRACT.md §5.5.
+    // ------------------------------------------------------------------
+    let _destination_lock: Option<qbind_node::restore_completion::DestinationLock> =
+        if let Some(data_dir) = config.data_dir.as_ref() {
+            if let Err(e) = std::fs::create_dir_all(data_dir) {
+                eprintln!(
+                    "[binary] FATAL: Run 422 D7-D8 could not create data_dir {} for the \
+                     advisory exclusive destination lock: {}",
+                    data_dir.display(),
+                    e
+                );
+                std::process::exit(1);
+            }
+            match qbind_node::restore_completion::acquire_destination_lock(data_dir) {
+                Ok(lock) => {
+                    eprintln!(
+                        "[binary] Run 422 D7-D8: acquired advisory exclusive destination \
+                         lock at {}",
+                        lock.path().display()
+                    );
+                    Some(lock)
+                }
+                Err(e) => {
+                    eprintln!(
+                        "[binary] FATAL: Run 422 D7-D8 refused: could not acquire the advisory \
+                         exclusive destination lock: {}. Another participating qbind-node \
+                         process may already own this data directory, or the platform does \
+                         not support the required advisory locking. Refusing to proceed \
+                         without destination ownership. See \
+                         docs/protocol/QBIND_SNAPSHOT_RESTORE_COMPLETION_CONTRACT.md §5.5.",
+                        e
+                    );
+                    std::process::exit(1);
+                }
+            }
+        } else {
+            None
+        };
 
     // Open the canonical consensus storage early ONLY when a restore is
     // requested and we are on the normal-startup path, so ordinary
