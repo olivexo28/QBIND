@@ -493,6 +493,26 @@ fn finalize_row(
         None => Err("stderr capture missing".to_string()),
     };
 
+    // Req.1 (missing-capture primary accounting): a started row with a missing stdout
+    // or stderr capture is a PRIMARY failure, recorded BEFORE any evidence write so a
+    // simultaneous final-record write failure cannot mask it. Preserve any existing
+    // primary cause (e.g. reader_construct_error); never overwrite it. out_missing /
+    // err_missing already require started==true, so a started=false setup/spawn row can
+    // never acquire a missing-capture cause.
+    if out_missing || err_missing {
+        let which = match (out_missing, err_missing) {
+            (true, true) => "stdout+stderr",
+            (true, false) => "stdout",
+            (false, true) => "stderr",
+            (false, false) => unreachable!(),
+        };
+        let cause = format!("missing_capture: {}", which);
+        fail.primary = Some(match fail.primary.take() {
+            Some(prev) => format!("{}; {}", prev, cause),
+            None => cause,
+        });
+    }
+
     // Checked raw-artifact writes (when present), routed through the policy.
     if let Some(dir) = ev {
         if let Some(c0) = out.as_ref() {
@@ -1890,6 +1910,75 @@ fn r428h_09_finalizer_spawn_error_evidence_write_failure() {
         assert!(fail.primary.is_some(), "the primary spawn failure must be preserved");
         assert!(fail.write.is_some(), "the secondary evidence-write failure must be surfaced, not dropped");
         assert!(fail.is_err(), "combined failure is an error, distinct from silent success");
+        // Req.1/Req.3 missing-capture controls for Attempt::Ran (synthetic Reaping;
+        // injected interface results; NO new child/node/sleep/spawn invocation). Each
+        // drives the REAL finalize_row. CASE (d) IS FIRST so the real combined-failure
+        // discriminator executes before any other negative subcase can unwind the
+        // helper; in the sensitivity (controls-only) derivation the later subcases are
+        // NOT_REACHED, which is expected and recorded (see the control-reachability
+        // matrix). A Fail.is_err() that is true from a write failure alone is vacuous;
+        // the discriminator is that the missing-capture cause appears in Fail.primary.
+        let mk = |bytes: &[u8]| Capture { bytes: bytes.to_vec(), dropped: 0, completion: Completion::CleanEof };
+        let ran = |out: Option<Capture>, err: Option<Capture>| Reaping {
+            kind: ExitKind::Natural(1),
+            reaped: true,
+            reap_evidence: "injected: synthetic Attempt::Ran control".to_string(),
+            drains_joined: out.is_some() && err.is_some(),
+            out,
+            err,
+            source: "injected-control",
+        };
+        // (d) FIRST — missing stdout + UNWRITABLE ev (regfile/sub => ENOTDIR): the exact
+        //     combined-failure bug case. Both causes must be present; under the unfixed
+        //     finalizer primary would be None here even though write is Some.
+        {
+            let d = tempfile::tempdir().expect("tempdir");
+            let regfile = d.path().join("regfile");
+            fs::write(&regfile, b"x").expect("write regfile");
+            let ev = Some(regfile.join("sub"));
+            let (_r, f) = finalize_row(&ev, "r428h_09d", "injected", &[], "n/a", Attempt::Ran(ran(None, Some(mk(b"[run-424] FATAL: x\n")))));
+            assert!(f.primary.as_deref().map(|p| p.contains("missing_capture: stdout")).unwrap_or(false), "d: missing-capture primary must be recorded even when the evidence write also fails");
+            assert!(f.write.is_some(), "d: unwritable ev => secondary write failure present");
+            assert!(f.is_err(), "d: combined failure is an error");
+        }
+        // (a) missing stdout only, writable ev => primary records stdout, no write failure.
+        {
+            let d = tempfile::tempdir().expect("tempdir");
+            let ev = Some(d.path().join("ev"));
+            let (_r, f) = finalize_row(&ev, "r428h_09a", "injected", &[], "n/a", Attempt::Ran(ran(None, Some(mk(b"[run-424] FATAL: x\n")))));
+            assert_eq!(f.primary.as_deref(), Some("missing_capture: stdout"), "a: missing stdout must be a primary cause");
+            assert!(f.write.is_none(), "a: writable ev => no secondary write failure");
+        }
+        // (b) missing stderr only, writable ev.
+        {
+            let d = tempfile::tempdir().expect("tempdir");
+            let ev = Some(d.path().join("ev"));
+            let (_r, f) = finalize_row(&ev, "r428h_09b", "injected", &[], "n/a", Attempt::Ran(ran(Some(mk(b"out\n")), None)));
+            assert_eq!(f.primary.as_deref(), Some("missing_capture: stderr"), "b: missing stderr must be a primary cause");
+            assert!(f.write.is_none(), "b: writable ev => no secondary write failure");
+        }
+        // (c) both captures missing, writable ev.
+        {
+            let d = tempfile::tempdir().expect("tempdir");
+            let ev = Some(d.path().join("ev"));
+            let (_r, f) = finalize_row(&ev, "r428h_09c", "injected", &[], "n/a", Attempt::Ran(ran(None, None)));
+            assert_eq!(f.primary.as_deref(), Some("missing_capture: stdout+stderr"), "c: both missing => combined primary cause");
+            assert!(f.write.is_none(), "c: writable ev => no secondary write failure");
+        }
+        // (e) missing stdout, ev=None => primary recorded; no writes attempted.
+        {
+            let (_r, f) = finalize_row(&None, "r428h_09e", "injected", &[], "n/a", Attempt::Ran(ran(None, Some(mk(b"e\n")))));
+            assert_eq!(f.primary.as_deref(), Some("missing_capture: stdout"), "e: missing stdout recorded with ev=None");
+            assert!(f.write.is_none(), "e: ev=None => no write attempted");
+        }
+        // (f) positive control: complete captures, writable ev => no primary, no write.
+        {
+            let d = tempfile::tempdir().expect("tempdir");
+            let ev = Some(d.path().join("ev"));
+            let (r, f) = finalize_row(&ev, "r428h_09f", "injected", &[], "n/a", Attempt::Ran(ran(Some(mk(b"out\n")), Some(mk(b"[run-424] FATAL: y\n")))));
+            assert!(!r.out_missing && !r.err_missing, "f: complete captures are not missing");
+            assert!(f.primary.is_none() && f.write.is_none(), "f: complete-capture positive control has no failure");
+        }
         format!("started={} primary={} write={} is_err={}", row.started, fail.primary.is_some(), fail.write.is_some(), fail.is_err())
     });
 }
@@ -1948,6 +2037,10 @@ fn r428h_11_reader_construction_failure_real() {
         assert!(matches!(row.stage, Stage::Reaped), "a reaped construction failure records stage=Reaped");
         assert!(fail.primary.is_some(), "reader-construction error recorded as primary");
         assert!(fail.write.is_none(), "writable ev => final record persisted");
+        // Req.3: the lost captures under a reader-construction failure are also recorded,
+        // and the original reader-construction cause is PRESERVED (append, not overwrite).
+        assert!(fail.primary.as_deref().map(|p| p.contains("reader_construct_error")).unwrap_or(false), "the reader-construction primary cause must be preserved, not overwritten by the missing-capture detail");
+        assert!(fail.primary.as_deref().map(|p| p.contains("missing_capture")).unwrap_or(false), "the lost captures (None) under a reader-construction failure must also be recorded as a primary cause");
         format!("reaped={} drains_joined={} stage={:?} err=[{}]", reaped, drains_joined, row.stage, err)
     });
 }
