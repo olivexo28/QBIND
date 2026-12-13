@@ -208,12 +208,17 @@ impl Connection {
         self.peer_node_id
     }
 
-    /// B12 — whether mutual auth was performed and verified during the
-    /// handshake.
+    /// B12 — whether this side treats the session as mutually authenticated.
     ///
-    /// True iff a client `NetworkDelegationCert` was presented in v2
-    /// `ClientInit` and the server's `MutualAuthMode` was not
-    /// `Disabled` (so the cert went through `parse_and_verify_client_cert`).
+    /// Role-dependent provenance:
+    /// - Server-side connection: `true` iff a client `NetworkDelegationCert`
+    ///   was presented in v2 `ClientInit` and the server's `MutualAuthMode`
+    ///   was not `Disabled`, so the cert went through
+    ///   `parse_and_verify_client_cert` (the client was actually verified).
+    /// - Client-side connection: `true` iff THIS node sent a nonempty v2 client
+    ///   cert (and verified the server leaf); it does NOT attest that the
+    ///   listener verified this node's client cert (the client cannot observe
+    ///   the listener's `MutualAuthMode`).
     pub fn mutual_auth_complete(&self) -> bool {
         self.mutual_auth_complete
     }

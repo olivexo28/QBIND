@@ -3068,6 +3068,11 @@ pub fn parse_mutual_auth_mode(s: &str) -> Option<MutualAuthMode> {
 impl Default for MutualAuthConfig {
     fn default() -> Self {
         Self {
+            // NOTE: this `MutualAuthConfig` helper default is `Required`, but it
+            // is NOT the shipping `qbind-node` binary default. The binary's
+            // `--p2p-mutual-auth` CLI/env selection defaults to `Disabled` when
+            // absent/unparseable (see main.rs). This helper default applies only
+            // to callers constructing `MutualAuthConfig::default()`.
             mode: MutualAuthMode::Required, // Default to Required for safety
         }
     }
