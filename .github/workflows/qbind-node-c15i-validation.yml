@@ -173,6 +173,43 @@ jobs:
         # check name, command, trigger, or permission is changed.
         run: env -u QBIND_VALIDATOR_KEY_PASSPHRASE cargo test -p qbind-node --locked --test r257_testnet_loopback_startup_refusal_regression_tests -- --test-threads=1
 
+      - name: Default — locked R428 startup-guard regression (55 guards + 11 helpers)
+        shell: bash
+        # Candidate-only functional regression; historical baseline sensitivity is separate.
+        # No raw-capture upload. Bind sleep explicitly and remove inherited evidence output.
+        run: |
+          set -uo pipefail
+          [ -x /usr/bin/sleep ] || { echo "FATAL: required /usr/bin/sleep is unavailable"; exit 1; }
+          log="$(mktemp)"
+          before="$(mktemp)"
+          after="$(mktemp)"
+          echo "R428 checked-out commit and tree:"
+          git rev-parse HEAD 'HEAD^{tree}'
+          sha256sum crates/qbind-node/src/main.rs crates/qbind-node/tests/r425_startup_guard_regression.rs Cargo.lock > "${before}"
+          cat "${before}"
+          set +e
+          env -u R428_H_EVIDENCE_DIR -u QBIND_VALIDATOR_KEY_PASSPHRASE \
+            R428_H_SLEEP=/usr/bin/sleep CARGO_TERM_COLOR=never \
+            cargo test -p qbind-node --locked --target-dir "${GITHUB_WORKSPACE}/target" \
+            --test r425_startup_guard_regression -- --test-threads=1 2>&1 | tee "${log}"
+          statuses=("${PIPESTATUS[@]}")
+          set -e
+          [ "${statuses[0]}" -eq 0 ] || { echo "FATAL: R428 Cargo exit=${statuses[0]}"; exit 1; }
+          [ "${statuses[1]}" -eq 0 ] || { echo "FATAL: R428 log capture failed"; exit 1; }
+          grep -Eq '^test result: ok\. 66 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in .+$' "${log}" \
+            || { echo "FATAL: R428 requires exactly 66 passed and zero failed/ignored/filtered"; exit 1; }
+          sha256sum crates/qbind-node/src/main.rs crates/qbind-node/tests/r425_startup_guard_regression.rs Cargo.lock > "${after}"
+          cmp -s "${before}" "${after}" || { echo "FATAL: R428 source or lockfile changed during the step"; exit 1; }
+          echo "R428 post-run source identities:"
+          cat "${after}"
+          echo "R428 test-profile binary identities (not release or reproducible-build qualification):"
+          node="${GITHUB_WORKSPACE}/target/debug/qbind-node"
+          [ -f "${node}" ] || { echo "FATAL: R428 node binary identity unavailable"; exit 1; }
+          mapfile -d '' test_bins < <(find "${GITHUB_WORKSPACE}/target/debug/deps" -maxdepth 1 -type f -name 'r425_startup_guard_regression-*' -perm /111 -print0)
+          [ "${#test_bins[@]}" -eq 1 ] || { echo "FATAL: R428 expected one test binary, found ${#test_bins[@]}"; exit 1; }
+          sha256sum "${node}" "${test_bins[0]}"
+          wc -c "${node}" "${test_bins[0]}"
+
       - name: Default — locked R290 publication-counter API boundary control (R291)
         # R291: the pinned library suite above (`cargo test -p qbind-node --lib
         # --locked`) runs the R289 library tests, but the R290 downstream
