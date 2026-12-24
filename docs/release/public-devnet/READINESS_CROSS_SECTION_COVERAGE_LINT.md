@@ -148,7 +148,7 @@ being explicit). No existing Run 413 scoped §16 row may be silently converted i
 
 Required (must be present in §16 exactly once): `genesis package`→M1, `release binary
 provenance`→M2, `release reproducibility / SHA / BuildID`→M3, `seed nodes / bootnodes`→M4,
-`validator onboarding`→M5, `validator identity`→M6, `validator key-management guidance`→M7,
+`validator onboarding`→M5, `DevNet seed/operator P2P identity continuity`→M6, `validator key-management guidance`→M7,
 `trust-bundle bootstrap`→M8, `PQC root / signing-key guidance`→M9, `public P2P port posture`→M10,
 `peer admission policy`→M11, `abuse handling`→M12, `telemetry / metrics`→M13, `monitoring /
 alerting`→M14, `reset policy`→M15, `incident response`→M16, `public documentation`→M17,
@@ -176,19 +176,20 @@ independently of their values, so a silent deletion fails closed.
 
 ## 11. Why M4 remains Yellow / launch-blocking
 
-**M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: no real, externally reachable public
-DevNet seed with independent off-host reachability evidence exists (Runs 378/388/391/393 all reached
-the Route C finding — no independent off-host vantage in the sandbox — so external TCP + KEMTLS
-reachability is **NOT proven** and **no `devnet-seeds.live.json` is published**). A coverage check
-proves nothing about external reachability; M4 remains the primary launch blocker, present in §10,
-in the §11 recommendation ("no Green move"), and in the §16 gap matrix ("Launch blocker").
+**M4 (seed/bootnodes)** stays **Yellow / launch-blocking**. Run 416 proved external TCP and
+KEMTLS mutual-auth static-root reachability once from an independent off-host vantage, using a
+temporary discarded identity. No durable operator seed identity is bound to that proof, and no
+`devnet-seeds.live.json` is published. A coverage check does not prove a durable published live
+seed; M4 remains the primary launch blocker in §10, the §11 recommendation ("no Green move"),
+and the §16 gap matrix ("Launch blocker").
 
 ## 12. Why M6 remains Yellow / Partial
 
-**M6 (validator identity)** stays **Yellow / Partial**: the generation + verification and the
-non-mutating `register-check` halves are Green-for-scope, but the **live-registration** half is
-**M4-gated** (there is no live network to register into) and operator-supplied durable-root
-reuse / rotation / revocation is **C4/C5-deferred**. §10, §11, and §16 keep M6 🟡 and M4-gated.
+**M6 (DevNet seed/operator P2P identity continuity)** stays **Yellow / Partial**: generation + verification and
+non-mutating `register-check` are Green-for-scope. M4-first **P2P** seed/operator identity
+admission and permitted-restart proof of the same `node_id` / `peer_id` remain outstanding;
+operator-supplied durable-root reuse / rotation / revocation is **C4/C5-deferred**. This status
+does not establish validator consensus authority. §10, §11, and §16 keep M6 🟡 and M4-gated.
 
 ## 13. Why S5 / S7 remain Yellow and M4-gated
 

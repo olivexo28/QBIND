@@ -106,6 +106,14 @@ For each anchor entry the report records whether it is:
 Separately, every full-tree file that is **not** represented in the curated anchor
 manifest is listed as **full-tree-only** drift.
 
+For this separate post-Run-408 documentation correction, the curated manifest
+is refreshed in the same change for `LAUNCH_GO_NO_GO.md`,
+`BLOCKER_REGISTER.md`, and `PACKAGE_INTEGRITY.md`. No entry is added or
+removed, no `status` changes, and the historical Run 408 refresh of
+`ARTIFACT_INDEX.md` and `OPERATOR_VERIFICATION_MAP.md` remains a distinct fact.
+The example manifest retains its original Run 404 `generated_at_utc` as creation
+metadata; that value does not date this later refresh.
+
 ## 4. Why full-tree-only files are expected
 
 The anchor manifest is **curated on purpose**: it lists one representative anchor per
@@ -160,12 +168,19 @@ DevNet launch-ready. The launch decision remains **NO-GO / NOT launch-ready**
 
 ## 8. Why M4 / M6 / S5 / S7 remain unchanged
 
-- **M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: no real, externally
-  reachable public DevNet seed with independent off-host reachability evidence
-  exists. Emitting CI artifacts proves nothing about external reachability.
-- **M6 (validator identity)** stays **Yellow / Partial**: generation + verification +
-  non-mutating `register-check` are Green-for-scope; the live-registration half is
-  M4-gated and durable-root reuse/rotation/revocation is C4/C5-deferred.
+- **M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: Run 416 proved
+  external TCP and KEMTLS reachability once for a temporary seed identity that
+  was discarded. No durable seed identity is published in the schema-valid
+  live DevNet list with evidence bound to it. Emitting CI artifacts changes none of that.
+- **M6 (validator identity)** stays **Yellow / Partial**: for the bounded
+  DevNet P2P seed/operator criterion, M4 must be Green first; no durable
+  seed/operator identity is admitted to the published live list, and
+  publish-safe actual-network proof has not shown the same published
+  `node_id` and `peer_id` across permitted process restarts using the same
+  leaf KEM secret, leaf certificate, public trusted root, and genesis pin.
+  A seed-list entry is not validator consensus authority. Full production
+  root reuse/rotation/revocation remains separately C4/C5 OPEN and
+  MainNet-deferred for this M6 criterion. Emitting CI artifacts changes none of that.
 - **S5 (status page)** stays **Yellow**: a live status / aggregate health view is
   deferred until M4 / a live network.
 - **S7 (seed-node runbook)** stays **Yellow**: operating a live seed remains

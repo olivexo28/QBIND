@@ -207,7 +207,7 @@ grep -qi 'M4 .*launch-blocking' "${CRITERIA}" || fail "readiness matrix must hol
 emit "m4_consistent=OK (M4 Yellow / launch-blocking in §10 table, §4 checklist, and matrix prose)"
 
 [ "$(table_status_of M6)" = "Yellow" ] || fail "M6 must be Yellow in §10 table"
-grep -qF "M6 validator identity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 in the §10 table row"
+grep -qF "M6 DevNet seed/operator P2P identity continuity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 in the §10 table row"
 grep -qiE 'M6 (stays|remains) Yellow/Partial' "${CRITERIA}" || fail "readiness matrix must hold M6 Yellow/Partial"
 emit "m6_consistent=OK (M6 Yellow / Partial in §10 table, §4 checklist, and matrix prose)"
 
@@ -314,7 +314,7 @@ emit "runtime_mutation_non_claim=OK (no validator/epoch/sequence/marker/LivePqcT
 # 24. No readiness item moves Green in this run (M4/M6/S5/S7 stay 🟡).
 # ---------------------------------------------------------------------------
 grep -qF "M4 seed/bootnodes | 🟡" "${CRITERIA}" || fail "M4 must remain 🟡 (no Green move)"
-grep -qF "M6 validator identity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 (no Green move)"
+grep -qF "M6 DevNet seed/operator P2P identity continuity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 (no Green move)"
 grep -qF "S5 status page | 🟡" "${CRITERIA}" || fail "S5 must remain 🟡 (no Green move)"
 grep -qF "S7 seed-node runbook | 🟡" "${CRITERIA}" || fail "S7 must remain 🟡 (no Green move)"
 grep -qi 'Updated Run 412' "${CRITERIA}" || fail "readiness matrix must carry the Run 412 narrative"

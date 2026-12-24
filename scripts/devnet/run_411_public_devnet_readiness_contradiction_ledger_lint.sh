@@ -204,9 +204,9 @@ emit "m4_consistent=OK (M4 seed/bootnodes 🟡 / launch-blocking in the readines
 # ---------------------------------------------------------------------------
 # 7. M6 status wording is consistent.
 # ---------------------------------------------------------------------------
-grep -qF "M6 validator identity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 in the readiness matrix"
+grep -qF "M6 DevNet seed/operator P2P identity continuity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 in the readiness matrix"
 grep -qi 'M6 stays Yellow/Partial' "${CONTRADICTION}" || fail "contradiction ledger must hold M6 Yellow/Partial"
-emit "m6_consistent=OK (M6 validator identity 🟡 / Partial in the readiness matrix and Yellow/Partial in the contradiction ledger)"
+emit "m6_consistent=OK (M6 DevNet seed/operator P2P identity continuity 🟡 / Partial in the readiness matrix and Yellow/Partial in the contradiction ledger)"
 
 # ---------------------------------------------------------------------------
 # 8. S5/S7 status wording is consistent.
@@ -290,7 +290,7 @@ emit "docs_only_not_launch_evidence=OK (Runs 402-410 are recorded as docs/shell/
 # 15. No readiness item moves Green in this run (global posture unchanged).
 # ---------------------------------------------------------------------------
 grep -qF "M4 seed/bootnodes | 🟡" "${CRITERIA}" || fail "M4 must remain 🟡 (no Green move)"
-grep -qF "M6 validator identity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 (no Green move)"
+grep -qF "M6 DevNet seed/operator P2P identity continuity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 (no Green move)"
 grep -qF "S5 status page | 🟡" "${CRITERIA}" || fail "S5 must remain 🟡 (no Green move)"
 grep -qF "S7 seed-node runbook | 🟡" "${CRITERIA}" || fail "S7 must remain 🟡 (no Green move)"
 grep -qi 'Run 411' "${CRITERIA}" || fail "readiness matrix must carry the Run 411 narrative"

@@ -128,13 +128,19 @@ DevNet launch-ready. The launch decision remains **NO-GO / NOT launch-ready**
 
 ## 7. Why M4 / M6 / S5 / S7 remain unchanged
 
-- **M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: no real, externally
-  reachable public DevNet seed with independent off-host reachability evidence
-  exists. Full-tree hashing proves nothing about external reachability.
-- **M6 (validator identity)** stays **Yellow / Partial**: identity generation +
-  verification + non-mutating `register-check` are Green-for-scope; the
-  live-registration half is M4-gated and durable-root reuse/rotation/revocation is
-  C4/C5-deferred. Full-tree hashing changes none of that.
+- **M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: Run 416 proved
+  external TCP and KEMTLS reachability once for a temporary seed identity that
+  was discarded. No durable seed identity is published in the schema-valid
+  live DevNet list with evidence bound to it. Full-tree hashing changes none of that.
+- **M6 (validator identity)** stays **Yellow / Partial**: for the bounded
+  DevNet P2P seed/operator criterion, M4 must be Green first; no durable
+  seed/operator identity is admitted to the published live list, and
+  publish-safe actual-network proof has not shown the same published
+  `node_id` and `peer_id` across permitted process restarts using the same
+  leaf KEM secret, leaf certificate, public trusted root, and genesis pin.
+  A seed-list entry is not validator consensus authority. Full production
+  root reuse/rotation/revocation remains separately C4/C5 OPEN and
+  MainNet-deferred for this M6 criterion. Full-tree hashing changes none of that.
 - **S5 (status page)** stays **Yellow**: a live status / aggregate health view is
   deferred until M4 / a live network.
 - **S7 (seed-node runbook)** stays **Yellow**: operating a live seed remains

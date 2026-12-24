@@ -94,6 +94,14 @@ time changes only this timestamp, not any hash. Include it only as informational
 provenance; omit it if you need a byte-for-byte reproducible manifest. The
 verification harness never depends on it.
 
+The example keeps its original Run 404 `generated_at_utc` as historical creation
+metadata, not as the date of every later hash refresh. In this separate
+post-Run-408 documentation correction, the curated entries for
+`LAUNCH_GO_NO_GO.md`, `BLOCKER_REGISTER.md`, and this guide are refreshed to
+match the current candidate tree. `generated_for_run` remains 404; no entry,
+`status`, or non-claim changes, and this refresh does not revise the historical
+Run 408 two-anchor event.
+
 ## 3. How to verify file hashes
 
 Given a manifest, verify every entry against the current on-disk tree:
@@ -150,13 +158,19 @@ launch-ready.
 
 ## 6. Why it does not move M4 / M6 / S5 / S7
 
-- **M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: no real, externally
-  reachable public DevNet seed with independent off-host reachability evidence
-  exists. Hashing docs proves nothing about external reachability.
-- **M6 (validator identity)** stays **Yellow / Partial**: identity generation +
-  verification + non-mutating `register-check` are Green-for-scope, but the
-  live-registration half is M4-gated and durable-root reuse/rotation/revocation is
-  C4/C5-deferred. A file-hash manifest changes none of that.
+- **M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: Run 416 proved
+  external TCP and KEMTLS reachability once for a temporary seed identity that
+  was discarded. No durable seed identity is published in the schema-valid
+  live DevNet list with evidence bound to it. Hashing docs changes none of that.
+- **M6 (validator identity)** stays **Yellow / Partial**: for the bounded
+  DevNet P2P seed/operator criterion, M4 must be Green first; no durable
+  seed/operator identity is admitted to the published live list, and
+  publish-safe actual-network proof has not shown the same published
+  `node_id` and `peer_id` across permitted process restarts using the same
+  leaf KEM secret, leaf certificate, public trusted root, and genesis pin.
+  A seed-list entry is not validator consensus authority. Full production
+  root reuse/rotation/revocation remains separately C4/C5 OPEN and
+  MainNet-deferred for this M6 criterion. A file-hash manifest changes none of that.
 - **S5 (status page)** stays **Yellow**: a live status / aggregate health view is
   deferred until M4 / a live network.
 - **S7 (seed-node runbook)** stays **Yellow**: operating a live seed remains

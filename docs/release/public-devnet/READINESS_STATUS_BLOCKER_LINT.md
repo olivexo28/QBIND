@@ -128,19 +128,19 @@ The lint treats the following as the **current frozen truth** and fails on any d
 
 ## 7. Why M4 remains Yellow / launch-blocking
 
-**M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: no real, externally reachable
-public DevNet seed with independent off-host reachability evidence exists (Runs 378/388/391/393
-all reached the Route C finding — no independent off-host vantage in the sandbox — so external
-TCP + KEMTLS reachability is **NOT proven** and **no `devnet-seeds.live.json` is published**).
-Checking the status rows proves nothing about external reachability; M4 remains the primary
-launch blocker.
+**M4 (seed/bootnodes)** stays **Yellow / launch-blocking**. Run 416 proved external TCP and
+KEMTLS mutual-auth static-root reachability once from an independent off-host vantage using a
+temporary discarded identity. No durable operator seed identity is bound to that proof, and no
+`devnet-seeds.live.json` is published. Checking status rows does not prove a durable published
+live seed; M4 remains the primary launch blocker.
 
 ## 8. Why M6 remains Yellow / Partial
 
-**M6 (validator identity)** stays **Yellow / Partial**: the generation + verification and the
-non-mutating `register-check` halves are Green-for-scope, but the **live-registration** half
-is **M4-gated** (there is no live network to register into) and operator-supplied durable-root
-reuse / rotation / revocation is **C4/C5-deferred**.
+**M6 (validator identity)** stays **Yellow / Partial**: generation + verification and
+non-mutating `register-check` are Green-for-scope. M4-first **P2P** seed/operator identity
+admission and permitted-restart proof of the same `node_id` / `peer_id` remain outstanding;
+operator-supplied durable-root reuse / rotation / revocation is **C4/C5-deferred**. This does
+not establish validator consensus authority.
 
 ## 9. Why S5 / S7 remain Yellow
 

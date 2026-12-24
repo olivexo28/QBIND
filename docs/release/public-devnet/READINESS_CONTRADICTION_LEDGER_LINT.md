@@ -164,12 +164,15 @@ closed.
 
 ## 9. Why M4 / M6 / S5 / S7 remain unchanged
 
-- **M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: no real, externally reachable
-  public DevNet seed with independent off-host reachability evidence exists. Linting the
-  ledgers proves nothing about external reachability.
+- **M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: Run 416 proved external TCP and
+  KEMTLS reachability once from an independent off-host vantage, but used a temporary discarded
+  identity. No durable operator seed identity is bound to that proof and no
+  `devnet-seeds.live.json` is published. Linting the ledgers proves no durable live-seed status.
 - **M6 (validator identity)** stays **Yellow / Partial**: generation + verification +
-  non-mutating `register-check` are Green-for-scope; the live-registration half is M4-gated
-  and durable-root reuse/rotation/revocation is C4/C5-deferred.
+  non-mutating `register-check` are Green-for-scope; M4-first **P2P** seed/operator identity
+  admission and permitted-restart same-`node_id` / same-`peer_id` proof remain outstanding.
+  Durable-root reuse/rotation/revocation is C4/C5-deferred; validator consensus authority is
+  not established by this status.
 - **S5 (status page)** stays **Yellow**: a live status / aggregate health view is deferred
   until M4 / a live network.
 - **S7 (seed-node runbook)** stays **Yellow**: operating a live seed remains M4-gated.

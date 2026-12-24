@@ -115,12 +115,13 @@ without inventing new flags.
 
 ## 6. Why public DevNet is still NOT launch-ready
 
-Publishing a seed-list **format** and a **placeholder** artifact does not make the network joinable.
-There are still **no** externally reachable seeds. Must-have **M4** therefore remains a public DevNet
-launch blocker (it moves **Red → Yellow** for the format+placeholder milestone only), and **M3**
-(release-binary reproducibility / BuildID) remains **Red**. See
-`docs/release/QBIND_PUBLIC_DEVNET_READINESS_CRITERIA.md`. Because at least one must-have is not Green,
-public DevNet is **not** launch-ready.
+Publishing a seed-list **format** and a **placeholder** artifact does not make the network durably
+joinable. Run 416 proved external TCP and KEMTLS reachability for a temporary, discarded seed
+identity; no durable operator-controlled live seed is published in the schema-valid seed list with
+evidence bound to it. Must-have **M4** therefore remains **Yellow / launch-blocking**.
+**M3** (release-binary reproducibility / BuildID) is **Green for its Run 359 same-host scope**;
+that does not satisfy M4. See `docs/release/QBIND_PUBLIC_DEVNET_READINESS_CRITERIA.md`.
+Because M4 is not Green, public DevNet is **not** launch-ready.
 
 ## 7. What evidence is required to move M4 to Green
 
@@ -138,9 +139,11 @@ Until then, M4 stays a launch blocker.
 
 ## 8. What a future run must provide
 
-A future run must **deploy real seed/bootnode nodes** and **capture external reachability evidence**,
-then replace the placeholder entry with live entries and update the readiness matrix. That deployment
-work is explicitly **out of scope** for Run 357 (docs / artifact / verification only).
+Run 416 proved external TCP and KEMTLS reachability once using a temporary discarded identity.
+A future run must deploy a **durably operated seed/bootnode** with an operator-supplied identity,
+bind qualifying independent off-host evidence to that same identity, then replace the placeholder
+entry with a published live entry and update the readiness matrix. That deployment work was
+**out of scope** for Run 357 (docs / artifact / verification only).
 
 ## 8a. Populating seed identity fields (Run 374, first-class command Run 375)
 

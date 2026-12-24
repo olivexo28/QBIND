@@ -10,8 +10,10 @@
 
 M4 moves Green only when **every** section below passes with real, publish-safe evidence. This is the
 "Route A" path referenced by the Run 377/378/388/391 reachability records; those runs reached
-**Route C** (no external ingress / no independent off-host vantage point in the sandbox), so M4 stays
-Yellow. Use this checklist together with:
+**Route C** (no external ingress / no independent off-host vantage point in the sandbox).
+Run 416 later proved external TCP and KEMTLS reachability once from an independent off-host
+vantage using a temporary discarded identity. M4 stays Yellow until fresh qualifying off-host evidence is bound to a durable operator
+seed identity and a live seed list is published. Use this checklist together with:
 
 - `docs/release/public-devnet/network/SEED_NODE_OPERATIONS.md` — the operator runbook.
 - `docs/release/public-devnet/network/SEED_REACHABILITY_EVIDENCE_TEMPLATE.md` — the evidence format.
@@ -117,8 +119,10 @@ M4 moves Green **only if** §1–§9 all pass **together** in one run, and:
 
 Even when M4 moves Green, this checklist makes **no** claim about M6 fully-Green, C4 closure, C5
 closure, TestNet readiness, or MainNet readiness — those are tracked separately and remain governed
-by `docs/protocol/QBIND_C4_C5_CLOSURE_CRITERIA.md` and the readiness matrix. Until real off-host
-external reachability evidence lands, **M4 stays Yellow and public DevNet stays NOT launch-ready.**
+by `docs/protocol/QBIND_C4_C5_CLOSURE_CRITERIA.md` and the readiness matrix. Run 416's one-time
+external TCP/KEMTLS proof used a temporary discarded identity. Until a durable operator seed is
+bound to qualifying off-host evidence and published in `devnet-seeds.live.json`, **M4 stays Yellow
+and public DevNet stays NOT launch-ready.**
 
 ## Provenance
 

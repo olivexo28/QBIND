@@ -120,16 +120,16 @@ flags `--p2p-trusted-root`, `--p2p-leaf-cert`, `--p2p-leaf-cert-key`,
 
 ## Readiness status
 
-- **M6 (validator/node identity generation):** **Yellow / Partial → materially
-  narrowed, remains Yellow / Partial.** A stable, repeatable, release-built
-  operator-facing identity **generation + verification** package now exists with a
-  schema, exact commands, safety guidance, and cross-checked evidence (including a
-  real loopback strict-auth boot of `qbind-node` on the generated material). It is
-  intentionally kept **Yellow / Partial** because generation is delivered as a
-  **release-built example helper** (the repo's established operator-tooling
-  pattern) rather than a first-class `qbind-node` subcommand, and because **no
-  live public DevNet exists to register an identity into** (that registration path
-  is gated on M4). See
+- **M6 (seed/operator P2P identity continuity):** **Yellow / Partial.** A stable,
+  repeatable, release-built operator-facing identity generation and verification
+  package exists with a schema, exact commands, safety guidance, and cross-checked
+  evidence (including a real loopback strict-auth boot). Run 375 added the
+  first-class `qbind-node identity` subcommand; Run 376 added non-mutating
+  `register-check`. Neither admits a durable operator-controlled seed identity
+  to a published live DevNet seed list. After M4 is Green, M6 still needs
+  publish-safe actual-network proof that the published `node_id` and `peer_id`
+  remain identical across permitted restarts with the same leaf KEM secret,
+  leaf certificate, public trusted root, and genesis pin. See
   `docs/release/QBIND_PUBLIC_DEVNET_READINESS_CRITERIA.md`.
 - **M4 (seed / bootnodes):** unchanged **Yellow / launch-blocking**. This package
   does **not** publish live seeds or reachability evidence.

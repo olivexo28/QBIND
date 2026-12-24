@@ -134,8 +134,10 @@ see `ROTATION_REVOCATION_DEFERRAL.md`,
 
 ## 6. What this document does NOT claim
 
-- It is **not** a public DevNet launch and publishes **no** live seed/bootnode;
-  it does **not** move **M4** to Green (no external reachability evidence).
+- It is **not** a public DevNet launch and publishes **no** live seed/bootnode.
+  Run 416 proved external TCP and KEMTLS reachability for a temporary seed
+  identity whose material was discarded; no durable seed is operated or
+  published in a live seed list. **M4** therefore remains Yellow.
 - It does **not** move **M6** to Green: **M4** must be Green first and remains
   Yellow; no durable seed/operator P2P identity has been admitted to the
   schema-valid published live DevNet seed list. Publish-safe live proof has
