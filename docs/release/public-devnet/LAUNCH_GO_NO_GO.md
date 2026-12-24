@@ -176,14 +176,18 @@ The stated live evidence is absent, so M6 remains Yellow / Partial.
 ## 6. Why S5 / S7 remain M4-gated
 
 - **S5 (status page).** A live status / aggregate health view that claimed to
-  reflect network health today would be **misleading**, because no externally
-  reachable seed / network is proven (M4 Yellow). Run 395 published a publish-safe
-  **static** decision + schema and **explicitly deferred** the live view until M4
-  is Green (`STATUS_PAGE_DECISION.md`). S5 stays Yellow.
+  reflect public DevNet health today would be **misleading**: Run 416 proved
+  one-time external TCP and KEMTLS reachability for temporary, discarded seed
+  material, but there is no durable, published and operated live seed or
+  identity-bound evidence of ongoing network health. Run 395 published a
+  publish-safe **static** decision + schema and **explicitly deferred** the
+  live view until M4 is Green (`STATUS_PAGE_DECISION.md`). S5 stays Yellow.
 - **S7 (seed-node runbook).** The seed-node operations runbook, the M4 Route-A
-  deployment checklist, and the reachability evidence template are published and
-  verified, but **operating a real live seed** — the thing that would make S7 Green
-  — depends on the same real external reachability that gates M4. S7 stays Yellow.
+  deployment checklist, and the reachability evidence template are published
+  and verified, but **operating a real live seed** — the thing that would make
+  S7 Green — requires a durable seed and the complete nine-item M4 proof in
+  §4 together in one run. Run 416's one-time proof using discarded material
+  does not satisfy that durable-seed composite. S7 stays Yellow.
 
 Both are downstream of M4: they cannot honestly move Green before a live,
 externally reachable network exists.

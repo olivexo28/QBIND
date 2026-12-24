@@ -134,8 +134,8 @@
     },
     {
       "relative_path": "LAUNCH_GO_NO_GO.md",
-      "sha256": "188c2ec28961f8e115e2a772555d15f5c8739098c5aa6d247c23677e67f11d29",
-      "byte_size": 15552,
+      "sha256": "b11f44bc61ecd6dd781216ff8146a82692f3f81ee6b98564e59c3cddccee62b0",
+      "byte_size": 15835,
       "artifact_group": "top-level",
       "readiness_item": "launch-gate",
       "status": "no-go",
