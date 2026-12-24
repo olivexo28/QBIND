@@ -86,7 +86,13 @@ Provided the DevNet **genesis has not been reset** (same
   <index>` selection;
 - the **same `public-identity.json`** and the **same** `status: planned`
   seed-list candidate entry produced by `qbind-node identity seed-candidate` and
-  admitted by `register-check`.
+  checked by the non-mutating `register-check`.
+
+Reusing `validator_address` / `--validator-id`, passing `register-check`,
+or admitting a seed-list entry does **not** establish authenticated consensus
+validator membership, current Proposal/Vote signing authority, freshness,
+signing-history continuity, or activation. These require independent RS1 and
+selected operating-profile gates.
 
 Reuse is verified, not asserted: after a restart, re-run
 `qbind-node identity verify <outdir>/leaf.cert.bin` and confirm the `node_id`
@@ -130,9 +136,15 @@ see `ROTATION_REVOCATION_DEFERRAL.md`,
 
 - It is **not** a public DevNet launch and publishes **no** live seed/bootnode;
   it does **not** move **M4** to Green (no external reachability evidence).
-- It does **not** move **M6** to Green: no live public DevNet exists to register a
-  continuous identity into (M4-gated), and operator-supplied root
-  reuse/rotation/revocation remains **C4/C5 OPEN**. M6 stays **Yellow / Partial**.
+- It does **not** move **M6** to Green: **M4** must be Green first and remains
+  Yellow; no durable seed/operator P2P identity has been admitted to the
+  schema-valid published live DevNet seed list. Publish-safe live proof has
+  not shown the same published `node_id` and `peer_id` across permitted
+  process restarts using the same leaf KEM secret, leaf certificate, public
+  trusted root, and genesis pin. M6 stays **Yellow / Partial**. Full production
+  operator-root reuse/rotation/revocation remains separately **C4/C5 OPEN**
+  and MainNet-deferred for this M6 criterion; independent RS1 and selected
+  operating-profile duties remain applicable.
 - It provides **no** production key **rotation** or **revocation** and closes
   **neither C4 nor C5**; it makes **no** TestNet or MainNet readiness claim.
 - It changes **no** P2P wire format, weakens **no** peer admission, and mutates

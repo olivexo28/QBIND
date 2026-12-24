@@ -89,10 +89,13 @@ blocking items below still gate.
   identity, genesis pinning was not evidenced, and `devnet-seeds.live.json` remains
   **absent**. No durable, published, externally reachable public DevNet seed exists.
   This is the primary reachability launch blocker.
-- **M6 — validator identity — Yellow / Partial.** The generation + verification
-  and non-mutating registration-check halves are Green-for-scope, but the
-  **live-registration** half is M4-gated, and operator-supplied durable-root
-  reuse / rotation / revocation is C4/C5-deferred.
+- **M6 — DevNet seed/operator P2P identity continuity — Yellow / Partial.**
+  Generation + verification and non-mutating `register-check` are
+  Green-for-scope. M4-first live seed-list admission and publish-safe proof of
+  the same published `node_id` / `peer_id` across permitted process restarts,
+  reusing the same leaf KEM secret, leaf certificate, public trusted root, and
+  genesis pin, are still absent. Full operator-root reuse / rotation /
+  revocation remains separately C4/C5-deferred, not an M6 Green condition.
 - **S5 — status page — Yellow.** A publish-safe static decision + schema is
   published; a **live** status / health view is deferred until M4 / a live network.
 - **S7 — seed-node runbook — Yellow.** The runbook + M4 Route-A checklist +
@@ -143,24 +146,32 @@ pinning is evidenced, and a schema-valid `devnet-seeds.live.json` is published,
 
 ## 5. Exact M6 Green prerequisites
 
-M6 moves Yellow / Partial → Green **only when both** of the following hold:
+M6 moves Yellow / Partial → Green **only after M4 is Green** and publish-safe
+evidence from the actual live public DevNet establishes both of the following:
 
-1. **Live registration path exercised.** A continuous operator identity is
-   registered into a **live, externally reachable** public DevNet — which requires
-   **M4 Green first** (M6's live half is M4-gated). This is proven, not asserted:
-   an operator identity is admitted into the live seed list and its published
-   `node_id` / `peer_id` persist across DevNet restarts (durable reuse per
-   `IDENTITY_CONTINUITY.md`).
-2. **Durable-root reuse / rotation / revocation resolved under C4/C5.** Today
-   `identity generate` mints a fresh in-memory-only root signing key per run;
-   operator-supplied durable-**root** reuse, rotation, and revocation are **NOT
-   implemented** and are **explicitly deferred** to C4/C5/MainNet (see
-   `ROTATION_REVOCATION_DEFERRAL.md`). This half cannot move Green while C4/C5 are
-   OPEN, and this run does **not** attempt it.
+1. **Live seed-list admission.** A durable operator-controlled seed identity is
+   admitted into the schema-valid published `devnet-seeds.live.json` as a live
+   entry, with its `node_id` / `peer_id` and genesis pin recorded. One preflight
+   admission or a temporary seed does not complete M6.
+2. **Permitted-restart continuity.** Across permitted process restarts, the
+   published `node_id` and `peer_id` remain the same while the same leaf KEM
+   secret, leaf certificate, public trusted root, and genesis pin are reused.
+   Verify the post-restart identity against the live entry and genesis pin;
+   missing, mismatched, or changed identity material refuses M6 Green.
 
-The generation + verification and non-mutating `register-check` halves are already
-Green-for-scope; the remaining gap is the M4-gated live half plus the C4/C5-gated
-durable-root lifecycle.
+Generation, offline verification, CLI guidance, and non-mutating
+`register-check` are component history already Green-for-scope, not the missing
+live proof. Seed-list admission proves network P2P identity only: it does not
+establish validator consensus membership, current Proposal/Vote signing
+authority, freshness, signing-history continuity, or activation. These remain
+independently gated by RS1 and any selected operating profile. Full production
+operator-root reuse, rotation, and revocation remain C4/C5 OPEN and
+MainNet-deferred for this M6 criterion (see `IDENTITY_CONTINUITY.md` and
+`ROTATION_REVOCATION_DEFERRAL.md`); their full closure is not an M6 Green
+prerequisite. Today, `identity generate` mints a fresh in-memory-only root
+signing key per run; durable-root reuse, rotation, and revocation are not
+implemented. No independently applicable RS1 or C4/C5 obligation is waived.
+The stated live evidence is absent, so M6 remains Yellow / Partial.
 
 ## 6. Why S5 / S7 remain M4-gated
 

@@ -73,9 +73,16 @@ contradiction (see `docs/whitepaper/contradiction.md`).
 
 ## 5. Readiness posture (unchanged)
 
-- **M6** remains **Yellow / Partial** — better documented (continuity guidance +
-  explicit rotation/revocation deferral) but **not** Green: live registration is
-  M4-gated and operator-root reuse/rotation/revocation is C4/C5-OPEN.
+- **M6** remains **Yellow / Partial**: **M4** must be Green first and remains
+  Yellow; no durable seed/operator P2P identity has been admitted to the
+  schema-valid published live DevNet seed list. Publish-safe live proof has
+  not shown the same published `node_id` and `peer_id` across permitted
+  process restarts using the same leaf KEM secret, leaf certificate, public
+  trusted root, and genesis pin. Full production operator-root
+  reuse/rotation/revocation remains separately **C4/C5 OPEN** and
+  MainNet-deferred for this M6 criterion; it is not an additional M6 Green
+  condition. Independent RS1 and selected operating-profile duties remain
+  applicable.
 - **M4** remains **Yellow / launch-blocking**; **S5** and **S7** remain
   **Yellow**; public DevNet remains **NOT launch-ready**.
 - **C4** and **C5** remain **OPEN**; **no** TestNet or MainNet readiness is
