@@ -198,7 +198,7 @@ emit "operator_map_ref=OK (OPERATOR_VERIFICATION_MAP.md references the package i
 # 13-16. Readiness matrix reconciliation: M4/M6/S5/S7 stay Yellow.
 # ---------------------------------------------------------------------------
 grep -q "M4 seed/bootnodes | 🟡" "${CRITERIA}" || fail "M4 must remain 🟡"
-grep -q "M6 validator identity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡"
+grep -q "M6 DevNet seed/operator P2P identity continuity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡"
 grep -q "S5 status page | 🟡" "${CRITERIA}" || fail "S5 must remain 🟡"
 grep -q "S7 seed-node runbook | 🟡" "${CRITERIA}" || fail "S7 must remain 🟡"
 emit "readiness_reconciled=OK (M4 🟡; M6 🟡; S5 🟡; S7 🟡)"

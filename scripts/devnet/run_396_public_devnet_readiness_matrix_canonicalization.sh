@@ -121,7 +121,7 @@ assert_present "M4 described as launch blocker"     '[Ll]aunch blocker'
 
 echo
 echo "-- 5. M6 remains Yellow / Partial everywhere --"
-assert_present "§10 M6 status row is Yellow"        '^\| M6 validator identity \| 🟡'
+assert_present "§10 M6 status row is Yellow"        '^\| M6 DevNet seed/operator P2P identity continuity \| 🟡'
 assert_present "§16 validator identity row is Yellow" '^\| validator identity \| DevNet \| security \| 🟡'
 assert_present "M6 described as Yellow / Partial"   'M6 (stays|remains) Yellow/Partial|M6 .*Yellow / Partial|Yellow / Partial \(Run 358'
 
