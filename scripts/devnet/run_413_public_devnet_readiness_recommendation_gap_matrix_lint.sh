@@ -239,18 +239,25 @@ emit "gap_matrix_vs_status_agree=OK (§16 consolidated gap matrix agrees with §
 # ---------------------------------------------------------------------------
 # 8. M4 remains Yellow / launch-blocking in §11 and §16.
 # ---------------------------------------------------------------------------
+M4_REC_COUNT="$(awk 'index($0, "| M4 |") == 1 { n++ } END { print n+0 }' "${TABLE11}")"
+[ "${M4_REC_COUNT}" -eq 1 ] || fail "§11 must contain exactly one M4 row"
 [ "$(table11_status_of M4)" = "Yellow" ] || fail "§11 must keep M4 Yellow"
 M4_REC="$(table11_row_of M4)"
-printf '%s' "${M4_REC}" | grep -qiE 'no Green move|not proven' \
-  || fail "§11 M4 row must keep its 'external reachability NOT proven / no Green move' follow-up posture"
+printf '%s' "${M4_REC}" | grep -qF 'Run 416, Route A POSITIVE' \
+  && printf '%s' "${M4_REC}" | grep -qF 'reachability was proven once' \
+  && printf '%s' "${M4_REC}" | grep -qF 'temporary, discarded DevNet PQC identity' \
+  && printf '%s' "${M4_REC}" | grep -qF 'no durable, published `devnet-seeds.live.json` exists' \
+  || fail "§11 M4 row must state current Run 416 proof and missing durable published live seed"
 if printf '%s' "${M4_REC}" | grep -qiE 'M4 is Green|resolved|launch-complete|non-blocking|not launch-blocking|\bDone\b'; then
   fail "§11 M4 row must not mark M4 resolved/Green/non-blocking/launch-complete"
 fi
+M4_GAP_COUNT="$(awk 'index($0, "| seed nodes / bootnodes |") == 1 { n++ } END { print n+0 }' "${TABLE16}")"
+[ "${M4_GAP_COUNT}" -eq 1 ] || fail "§16 must contain exactly one seed/bootnodes (M4) row"
 M4_GAP="$(gap16_row_of 'seed nodes / bootnodes')"
 [ "$(gap16_status_of "${M4_GAP}")" = "Yellow" ] || fail "§16 must keep the seed/bootnodes (M4) row Yellow"
 printf '%s' "${M4_GAP}" | grep -qi 'Launch blocker' \
   || fail "§16 seed/bootnodes (M4) row must keep its Launch-blocker gap posture"
-emit "m4_recommendation_gap_consistent=OK (M4 Yellow / launch-blocking in §11 (no Green move) and §16 (Launch blocker))"
+emit "m4_recommendation_gap_consistent=OK (unique M4 rows; Yellow / launch-blocking in §11 (Run 416 proof once; no durable published live seed) and §16 (Launch blocker))"
 
 # ---------------------------------------------------------------------------
 # 9. M6 remains Yellow / Partial (M4-gated) in §11 and §16.

@@ -134,8 +134,8 @@
     },
     {
       "relative_path": "LAUNCH_GO_NO_GO.md",
-      "sha256": "461c9127d41c599d2b245d9f1ba23fe6f89f3a67fde608f6df7bdad21c5b9732",
-      "byte_size": 17125,
+      "sha256": "a1524f02a926ac1ea4b2b8101a7b8e9da6e3dcdd8294d0662f28731c272ca8b7",
+      "byte_size": 17692,
       "artifact_group": "top-level",
       "readiness_item": "launch-gate",
       "status": "no-go",
@@ -143,8 +143,8 @@
     },
     {
       "relative_path": "BLOCKER_REGISTER.md",
-      "sha256": "5db3fae13b77eb575647500af304bc43c6518a34653859844ee112f874a86ac5",
-      "byte_size": 19006,
+      "sha256": "df384bd4c096e3f4c7793f204bb258705373142dfc9385d9e2b66e8e45416d67",
+      "byte_size": 19382,
       "artifact_group": "top-level",
       "readiness_item": "M4/M6/S5/S7",
       "status": "no-go",

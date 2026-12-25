@@ -122,7 +122,23 @@ assert_present "M4 described as launch blocker"     '[Ll]aunch blocker'
 echo
 echo "-- 5. M6 remains Yellow / Partial everywhere --"
 assert_present "§10 M6 status row is Yellow"        '^\| M6 DevNet seed/operator P2P identity continuity \| 🟡'
-assert_present "§16 validator identity row is Yellow" '^\| validator identity \| DevNet \| security \| 🟡'
+if M6_GAP_ROW="$(awk '
+  /^## 16[.] / { in_gap = 1; next }
+  in_gap && /^## [0-9]+[.] / { in_gap = 0 }
+  in_gap && index($0, "| DevNet seed/operator P2P identity continuity |") == 1 {
+    n++; row = $0
+  }
+  END { if (n == 1) print row; else exit 1 }
+' "$DOC")"; then
+  pass "§16 DevNet seed/operator P2P identity continuity row appears exactly once"
+else
+  fail "§16 DevNet seed/operator P2P identity continuity row appears exactly once"
+fi
+if printf '%s\n' "$M6_GAP_ROW" | grep -Eq '^\| DevNet seed/operator P2P identity continuity \| DevNet \| security \| 🟡'; then
+  pass "§16 DevNet seed/operator P2P identity continuity row is Yellow"
+else
+  fail "§16 DevNet seed/operator P2P identity continuity row is Yellow"
+fi
 assert_present "M6 described as Yellow / Partial"   'M6 (stays|remains) Yellow/Partial|M6 .*Yellow / Partial|Yellow / Partial \(Run 358'
 
 echo

@@ -141,9 +141,12 @@ Until then, M4 stays a launch blocker.
 
 Run 416 proved external TCP and KEMTLS reachability once using a temporary discarded identity.
 A future run must deploy a **durably operated seed/bootnode** with an operator-supplied identity,
-bind qualifying independent off-host evidence to that same identity, then replace the placeholder
-entry with a published live entry and update the readiness matrix. That deployment work was
-**out of scope** for Run 357 (docs / artifact / verification only).
+bind qualifying independent off-host evidence to that same identity, then create the **new**
+`docs/release/public-devnet/network/devnet-seeds.live.json` with a published live entry.
+Keep `devnet-seeds.live-candidate.json` and `devnet-seeds.placeholder.json` intact.
+Complete the full `docs/release/public-devnet/network/M4_ROUTE_A_DEPLOYMENT_CHECKLIST.md`
+(including live `register-check`) before any M4 status change or readiness-matrix update.
+That deployment work was **out of scope** for Run 357 (docs / artifact / verification only).
 
 ## 8a. Populating seed identity fields (Run 374, first-class command Run 375)
 

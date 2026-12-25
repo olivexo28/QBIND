@@ -101,6 +101,13 @@ The manifest keeps the original Run 404 `generated_at_utc` as creation
 metadata, not as the date of this later refresh. The unchanged lint continues
 to check all 16 anchor bytes against the candidate tree.
 
+A later bounded post-review correction refreshes **exactly two current anchor entries**,
+`LAUNCH_GO_NO_GO.md` and `BLOCKER_REGISTER.md`, after their M4/M6 clarification.
+This is a separate current refresh from both the historical Run 408 two-anchor
+event and the prior three-anchor correction. The curated set remains 16 entries;
+statuses and non-claims do not change, and the manifest's Run 404
+`generated_for_run` and `generated_at_utc` remain creation metadata.
+
 ## 5. What stale phrases are forbidden
 
 The lint rejects, in the package-integrity docs:
@@ -170,12 +177,12 @@ remains **NO-GO / NOT launch-ready** (`LAUNCH_GO_NO_GO.md`).
   external TCP and KEMTLS reachability once for a temporary seed identity that
   was discarded. No durable seed identity is published in the schema-valid
   live DevNet list with evidence bound to it. Linting documentation changes none of that.
-- **M6 (validator identity)** stays **Yellow / Partial**: for the bounded
-  DevNet P2P seed/operator criterion, M4 must be Green first; no durable
-  seed/operator identity is admitted to the published live list, and
-  publish-safe actual-network proof has not shown the same published
-  `node_id` and `peer_id` across permitted process restarts using the same
-  leaf KEM secret, leaf certificate, public trusted root, and genesis pin.
+- **M6 (DevNet seed/operator P2P identity continuity)** stays **Yellow / Partial**:
+  the M4-qualified published live entry will supply admission when M4 becomes
+  Green; none exists today. Separate publish-safe authenticated actual-network
+  observations before and after a permitted restart have not matched the
+  same published `node_id`, `peer_id`, and genesis pin while reusing the same
+  leaf KEM secret, leaf certificate, and public trusted root.
   A seed-list entry is not validator consensus authority. Full production
   root reuse/rotation/revocation remains separately C4/C5 OPEN and
   MainNet-deferred for this M6 criterion. Linting documentation changes none of that.

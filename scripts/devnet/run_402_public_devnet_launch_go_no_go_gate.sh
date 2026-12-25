@@ -19,9 +19,11 @@
 #   3.  The current decision is NOT launch-ready / NO-GO.
 #   4.  The blocker register records the M4 / M6 / S5 / S7 blockers with
 #       owner / action / evidence-needed / status columns.
-#   5.  The M4 blocker is "no real external seed reachability yet".
-#   6.  The M6 blocker is "live-registration half M4-gated; root
-#       rotation/revocation C4/C5-deferred".
+#   5.  The M4 blocker records Run 416 external reachability as proven once,
+#       while a durable published live seed is still absent.
+#   6.  The M4-qualified published live entry supplies M6 admission;
+#       authenticated pre/post-restart continuity is still absent, while
+#       root rotation/revocation remains C4/C5-deferred.
 #   7.  The S5 blocker is "live status view deferred until M4/live network".
 #   8.  The S7 blocker is "live seed operation deferred until M4".
 #   9.  The go/no-go rule requires every must-have Green AND launch in scope.
@@ -97,21 +99,114 @@ for ID in M4 M6 S5 S7; do
 done
 emit "register_columns=OK (owner/action/evidence-needed/status; M4/M6/S5/S7 rows present)"
 
-# ---------------------------------------------------------------------------
-# 5. M4 blocker: no real external seed reachability yet.
-# ---------------------------------------------------------------------------
-grep -qi 'No real external seed reachability yet' "${REGISTER}" \
-  || fail "M4 blocker text (no real external seed reachability yet) missing"
-emit "m4_blocker=OK (no real external seed reachability yet)"
+# Select exactly one target row inside the single blocker-register table.
+# The section heading, header, and separator must precede the row.
+blocker_row() {
+  local id="$1"
+  awk -v id="${id}" '
+    function is_target(s) { return index(s, "| **" id "** |") == 1 }
+    {
+      line = $0
+      sub(/\r$/, "", line)
+
+      # Ignore fenced blocks, including shorter markers inside longer fences.
+      trimmed = line
+      sub(/^[[:space:]]*/, "", trimmed)
+      marker = substr(trimmed, 1, 1)
+      if (marker == "`" || marker == "~") {
+        match(trimmed, "^" marker "+")
+        fence_run = RLENGTH
+        if (fence_run >= 3) {
+          rest = substr(trimmed, fence_run + 1)
+          if (fence == "") {
+            if (in_register && state < 2) invalid = 1
+            if (in_register && state == 2) state = 3
+            fence = marker
+            fence_len = fence_run
+            next
+          }
+          if (marker == fence && fence_run >= fence_len &&
+              rest ~ /^[[:space:]]*$/) {
+            fence = ""
+            fence_len = 0
+            next
+          }
+        }
+      }
+      if (fence != "") next
+
+      if (is_target(line)) target_any++
+      if (line == "## Blocker register") {
+        section_count++
+        in_register = (section_count == 1)
+        state = 0
+        next
+      }
+      if (!in_register) next
+      if (line ~ /^## /) { in_register = 0; next }
+
+      if (state == 0) {
+        if (line ~ /^[[:space:]]*$/) next
+        if (line == "| ID | Blocker | Owner | Action required | Evidence needed | Status |") {
+          header_count++
+          state = 1
+        } else invalid = 1
+        next
+      }
+      if (state == 1) {
+        if (line == "| -- | ------- | ----- | --------------- | --------------- | ------ |") {
+          separator_count++
+          state = 2
+        } else invalid = 1
+        next
+      }
+      if (state == 2) {
+        if (line ~ /^\|.*\|[[:space:]]*$/) {
+          if (line == "| ID | Blocker | Owner | Action required | Evidence needed | Status |" ||
+              line == "| -- | ------- | ----- | --------------- | --------------- | ------ |")
+            invalid = 1
+          if (is_target(line)) { row_count++; row = line }
+          next
+        }
+        state = 3
+      }
+      if (state == 3 && is_target(line)) off_table_count++
+    }
+    END {
+      if (!invalid && section_count == 1 && header_count == 1 &&
+          separator_count == 1 && row_count == 1 && target_any == 1 &&
+          off_table_count == 0)
+        print row
+      else
+        exit 1
+    }
+  ' "${REGISTER}"
+}
 
 # ---------------------------------------------------------------------------
-# 6. M6 blocker: live-registration half M4-gated; root rotation/revocation
-#    C4/C5-deferred.
+# 5. M4 blocker: Run 416 proved external reachability once; durable live seed absent.
 # ---------------------------------------------------------------------------
-grep -qi 'Live-registration half is \*\*M4-gated\*\*' "${REGISTER}" \
-  && grep -qi 'C4/C5-deferred' "${REGISTER}" \
-  || fail "M6 blocker text (M4-gated live half + C4/C5-deferred rotation/revocation) missing"
-emit "m6_blocker=OK (live-registration half M4-gated; root rotation/revocation C4/C5-deferred)"
+M4_ROW="$(blocker_row M4)" \
+  || fail "single blocker-register table must contain exactly one M4 row"
+printf '%s\n' "${M4_ROW}" | grep -qF 'External reachability is PROVEN (Run 416, Route A)' \
+  && printf '%s\n' "${M4_ROW}" | grep -qF 'no durable, published live seed yet' \
+  && printf '%s\n' "${M4_ROW}" | grep -qF 'temporary, discarded PQC material' \
+  && printf '%s\n' "${M4_ROW}" | grep -qF '**Yellow / launch-blocking**' \
+  || fail "M4 row must record Run 416 external proof, discarded identity, and absent durable published live seed"
+emit "m4_blocker=OK (unique M4 row; Run 416 external reachability proven once; durable published live seed absent; Yellow / launch-blocking)"
+
+# ---------------------------------------------------------------------------
+# 6. M6 blocker: M4-qualified published entry supplies admission; authenticated
+#    restart continuity absent; root rotation/revocation C4/C5-deferred.
+# ---------------------------------------------------------------------------
+M6_ROW="$(blocker_row M6)" \
+  || fail "single blocker-register table must contain exactly one M6 row"
+printf '%s\n' "${M6_ROW}" | grep -qF 'M4-qualified published live entry' \
+  && printf '%s\n' "${M6_ROW}" | grep -qF 'authenticated pre/post-restart actual-network continuity' \
+  && printf '%s\n' "${M6_ROW}" | grep -qF 'C4/C5-deferred' \
+  && printf '%s\n' "${M6_ROW}" | grep -qF '**Yellow / Partial**' \
+  || fail "M6 row must record M4-supplied admission, absent authenticated restart proof, and C4/C5 deferral"
+emit "m6_blocker=OK (unique M6 row; M4-qualified published entry supplies admission; authenticated restart continuity absent; C4/C5-deferred; Yellow / Partial)"
 
 # ---------------------------------------------------------------------------
 # 7. S5 blocker: live status view deferred until M4/live network.
