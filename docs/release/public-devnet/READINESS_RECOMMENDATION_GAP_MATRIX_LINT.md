@@ -91,7 +91,10 @@ present in §11 the lint:
 
 It also asserts §11 covers all of M1–M20 and that no §11 row marks **M4** resolved / Green /
 non-blocking / launch-complete / "not launch-blocking", that the §11 M4 row keeps its
-"external reachability NOT proven / no Green move" follow-up posture, and that no §11 row claims
+"no Green move" follow-up posture. The current Run 413 shell check instead requires the
+Run 416 Route A positive one-time reachability result with temporary, discarded DevNet PQC
+identity material and the absence of a durable, published live seed. Run 377 remains a
+historical preflight, not the current reachability conclusion. It also checks that no §11 row claims
 public DevNet is launch-ready / GO, that C4/C5 are closed, that TestNet/MainNet are ready, or that
 a live seed/bootnode/faucet/RPC/explorer/status service / `devnet-seeds.live.json` / runtime
 mutation exists.
@@ -100,7 +103,7 @@ mutation exists.
 
 The §16 gap matrix is keyed by a descriptive label (`| seed nodes / bootnodes | DevNet | network
 | 🟡 | … |`), not by item code. The lint maps each scoped §16 label to its M/S item code (e.g.
-"seed nodes / bootnodes" → M4, "validator identity" → M6, "status page" → S5, "snapshot / backup /
+"seed nodes / bootnodes" → M4, "DevNet seed/operator P2P identity continuity" → M6, "status page" → S5, "snapshot / backup /
 restore" → S1) and, for every mapped row:
 
 - extracts the §16 row's status glyph (column 4);
@@ -108,7 +111,7 @@ restore" → S1) and, for every mapped row:
 - **fails closed** if the two disagree, or if either differs from the frozen expected status.
 
 It also asserts the §16 **seed nodes / bootnodes** (M4) row keeps its **Launch blocker** gap
-posture, the §16 **validator identity** (M6) and **status page** (S5) rows keep their **M4-gated**
+posture, the §16 **DevNet seed/operator P2P identity continuity** (M6) and **status page** (S5) rows keep their **M4-gated**
 posture, the §16 **C4** and **C5** rows stay 🔴 / **OPEN**, and no §16 row overclaims launch /
 C4-C5-closure / TestNet-MainNet-readiness / deployment / `devnet-seeds.live.json` / runtime
 mutation.
@@ -124,20 +127,20 @@ without the §10 source of truth agreeing.
 
 ## 7. Why M4 remains Yellow / launch-blocking
 
-**M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: no real, externally reachable public
-DevNet seed with independent off-host reachability evidence exists (Runs 378/388/391/393 all
-reached the Route C finding — no independent off-host vantage in the sandbox — so external TCP +
-KEMTLS reachability is **NOT proven** and **no `devnet-seeds.live.json` is published**). Checking
-that §11 and §16 agree with §10 proves nothing about external reachability; M4 remains the primary
-launch blocker in the §11 recommendation ("no Green move") and the §16 gap matrix ("Launch
-blocker").
+**M4 (seed/bootnodes)** stays **Yellow / launch-blocking**. Run 416 proved external TCP and
+KEMTLS mutual-auth static-root reachability once from an independent off-host vantage using a
+temporary discarded identity. No durable operator seed identity is bound to that proof, and no
+`devnet-seeds.live.json` is published. Agreement of §11 and §16 with §10 does not prove a durable
+published live seed; M4 remains the primary launch blocker in the §11 recommendation ("no Green
+move") and the §16 gap matrix ("Launch blocker").
 
 ## 8. Why M6 remains Yellow / Partial
 
-**M6 (validator identity)** stays **Yellow / Partial**: the generation + verification and the
-non-mutating `register-check` halves are Green-for-scope, but the **live-registration** half is
-**M4-gated** (there is no live network to register into) and operator-supplied durable-root
-reuse / rotation / revocation is **C4/C5-deferred**. §11 and §16 keep M6 🟡 and M4-gated.
+**M6 (DevNet seed/operator P2P identity continuity)** stays **Yellow / Partial**: generation + verification and
+non-mutating `register-check` are Green-for-scope. M4-first **P2P** seed/operator identity
+admission and permitted-restart proof of the same `node_id` / `peer_id` remain outstanding;
+operator-supplied durable-root reuse / rotation / revocation is **C4/C5-deferred**. This is not
+validator consensus authority. §11 and §16 keep M6 🟡 and M4-gated.
 
 ## 9. Why S5 / S7 remain Yellow and M4-gated
 
@@ -151,8 +154,9 @@ reuse / rotation / revocation is **C4/C5-deferred**. §11 and §16 keep M6 🟡 
 
 ## 10. Why public DevNet remains NO-GO / NOT launch-ready
 
-Per the launch gate's go/no-go rule, launch requires **every** must-have (M1–M20) Green **and**
-launch explicitly in scope. Because **M4** is Yellow and **M6** is Yellow / Partial, and launch is
+Per the launch gate's go/no-go rule, launch requires **every** must-have (M1–M20) Green,
+independent **RS1 closure** with executable evidence that the deployed consensus path is
+fail-closed, **and** launch explicitly in scope. Because **M4** is Yellow and **M6** is Yellow / Partial, and launch is
 **not** in scope for Run 413 (docs + shell only), the decision remains **NO-GO / NOT launch-ready**
 (`LAUNCH_GO_NO_GO.md`). Neither §11 nor §16 may state otherwise.
 

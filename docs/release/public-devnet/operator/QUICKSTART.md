@@ -10,8 +10,10 @@ run from the repository root.
 
 ## 0. Public DevNet is NOT launch-ready yet
 
-**Public DevNet is NOT launch-ready.** There are **no** externally reachable seeds
-(must-have **M4** is Yellow and launch-blocking) and other must-haves (M6–M15) remain unresolved.
+**Public DevNet is NOT launch-ready.** Run 416 proved external TCP and KEMTLS
+reachability for a temporary seed identity whose material was discarded. No durable
+live seed/list is published or operated, so **M4** is Yellow and launch-blocking;
+**M6** is Yellow / Partial, while **M7–M15** are Green in the current readiness matrix.
 Release-binary reproducibility / BuildID (must-have **M3**) is **Green for same-host scope** after
 Run 359 (see §3). This quickstart lets you build and run a node
 **locally / in dry-run**; it does **not** let you join a live public network, because no live public
@@ -252,9 +254,10 @@ Public DevNet remains **NOT launch-ready**. Outstanding (non-exhaustive; see
 - **M3 — release-binary reproducibility / BuildID:** **Green (same-host scope, Run 359)**; see
   `docs/release/public-devnet/binary/` (`RELEASE_PROVENANCE.md`, `REPRODUCIBILITY.md`, `BUILDINFO.md`,
   `qbind-node.sha256`, `VERIFY.md`). Cross-host / SLSA / signed-release scope is **not** claimed.
-- **M4 — live seed/bootnode list + external reachability evidence:** **Yellow / launch-blocking**
-  (format + placeholder only).
-- **M6 — operator identity generation:** **Yellow / Partial (first-class generation half Green-for-scope, Run 375)**. To
+- **M4 — durable live seed/bootnode list:** **Yellow / launch-blocking**.
+  Run 416 proved external TCP and KEMTLS reachability for a temporary seed
+  identity whose material was discarded; no durable live seed/list is published.
+- **M6 — seed/operator P2P identity continuity:** **Yellow / Partial (first-class generation half Green-for-scope, Run 375)**. To
   generate the peer identity material used by the strict-auth flags above, use the first-class
   `qbind-node identity` command (Run 375):
 
@@ -276,14 +279,20 @@ Public DevNet remains **NOT launch-ready**. Outstanding (non-exhaustive; see
   (`docs/release/public-devnet/network/devnet-seeds.live-candidate.json`),
   a reachability record, and a harness that release-proves the `register-check
   --status live --reachability-evidence` gate and a loopback listener dial — but
-  **external reachability (from outside the operator host/NAT) is NOT proven**,
-  so the candidate stays `status: planned` and **M4 stays Yellow**.
-- External reachability, status page, and a seed-node runbook: still outstanding.
+  external reachability was **not proven in Run 377**. Run 416 later proved
+  external TCP and KEMTLS reachability for a temporary, discarded seed identity;
+  the candidate stays `status: planned` and **M4 stays Yellow**.
+- A durable published live-seed list with evidence bound to its admitted identity,
+  operation of a live seed, and a live status page/view: still outstanding.
+  The seed-node operations runbook, M4 Route-A checklist, and reachability
+  evidence template were published in Run 392; S7 stays Yellow because
+  operating a live seed remains M4-gated.
 - **M13/M14 — telemetry + monitoring/alerting baseline: Green (Run 379)**: the
   operator observability package (`docs/release/public-devnet/observability/`)
   documents safe `/metrics` exposure, verified metric families, an example scrape
   config, alert rules, and a runbook. This does **not** make the DevNet
-  launch-ready — M4 (external reachability) is still the blocker.
-- Other must-haves (notably M4/M6, M15) remain unresolved (Yellow/Red).
+  launch-ready — M4's durable published live-seed half remains open.
+- **M6** remains Yellow / Partial pending live-list admission and permitted-restart
+  P2P identity proof; **M7–M15** are Green in the current readiness matrix.
 
 Because at least one must-have is not Green, public DevNet is **not** launch-ready.

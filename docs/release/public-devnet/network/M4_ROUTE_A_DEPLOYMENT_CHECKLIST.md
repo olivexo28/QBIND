@@ -10,8 +10,10 @@
 
 M4 moves Green only when **every** section below passes with real, publish-safe evidence. This is the
 "Route A" path referenced by the Run 377/378/388/391 reachability records; those runs reached
-**Route C** (no external ingress / no independent off-host vantage point in the sandbox), so M4 stays
-Yellow. Use this checklist together with:
+**Route C** (no external ingress / no independent off-host vantage point in the sandbox).
+Run 416 later proved external TCP and KEMTLS reachability once from an independent off-host
+vantage using a temporary discarded identity. M4 stays Yellow until fresh qualifying off-host evidence is bound to a durable operator
+seed identity and a live seed list is published. Use this checklist together with:
 
 - `docs/release/public-devnet/network/SEED_NODE_OPERATIONS.md` — the operator runbook.
 - `docs/release/public-devnet/network/SEED_REACHABILITY_EVIDENCE_TEMPLATE.md` — the evidence format.
@@ -37,8 +39,10 @@ Yellow. Use this checklist together with:
 - [ ] ML-DSA root signing material kept offline/private; never committed.
 - [ ] Only the public `node_id` / `peer_id` / leaf cert will be published.
 - [ ] Every preflight illustrative identity replaced by this durable identity.
-- [ ] `qbind-node identity register-check <public-identity.json> --role seed --cert <leaf.cert.bin>`
-      passes against the target seed list (non-mutating admission check).
+- [ ] `qbind-node identity register-check <public-identity.json> --seed-list
+      <target-seed-list.json> --role seed --cert <leaf.cert.bin>` accepts as a non-mutating
+      structural candidate precheck against the supplied list's genesis context. It does not
+      prove membership in a published live row or authenticated remote reachability.
 
 ## 3. Public endpoint checklist
 
@@ -96,14 +100,23 @@ The verification vantage point **must** be genuinely external to the seed:
       requires `last_reachability_evidence` on a `live` entry and forbids it on non-live entries).
 - [ ] `genesis_hash` / `genesis_file_sha256` / each `expected_genesis_hash` match the Run 356
       genesis package.
+- [ ] Record an explicit equality check between the public identity and leaf certificate,
+      the exact published live row's `node_id` / `peer_id` / genesis pin and evidence reference,
+      the independent off-host evidence record, and the authenticated observed remote peer.
+      A structural `register-check` result is not a substitute for this binding.
 
 ## 9. Required register-check live acceptance
 
 - [ ] `qbind-node identity register-check <public-identity.json> --seed-list
       docs/release/public-devnet/network/devnet-seeds.live.json --role seed --cert <leaf.cert.bin>
-      --status live --reachability-evidence <evidence-record>` **accepts**.
-- [ ] The same command **without** `--reachability-evidence` still **fails closed** (structural
-      guarantee that a live entry cannot be admitted without reachability evidence).
+      --status live --reachability-evidence <evidence-record>` **accepts** as a structural
+      synthetic-candidate precheck. It validates list rows and the supplied candidate shape;
+      it does not select a published live row, read the evidence record, or prove a remote peer.
+- [ ] The same command **without** `--reachability-evidence` still **fails closed** for a
+      `status: live` synthetic candidate. This is a candidate-shape refusal, not proof that
+      the actual published row or evidence record was bound to the public identity.
+- [ ] The §8 public-identity/certificate ↔ published live row ↔ independent evidence record ↔
+      authenticated observed peer/genesis-pin binding is separately verified and recorded.
 
 ## 10. M4 Green rules and non-claims
 
@@ -117,8 +130,10 @@ M4 moves Green **only if** §1–§9 all pass **together** in one run, and:
 
 Even when M4 moves Green, this checklist makes **no** claim about M6 fully-Green, C4 closure, C5
 closure, TestNet readiness, or MainNet readiness — those are tracked separately and remain governed
-by `docs/protocol/QBIND_C4_C5_CLOSURE_CRITERIA.md` and the readiness matrix. Until real off-host
-external reachability evidence lands, **M4 stays Yellow and public DevNet stays NOT launch-ready.**
+by `docs/protocol/QBIND_C4_C5_CLOSURE_CRITERIA.md` and the readiness matrix. Run 416's one-time
+external TCP/KEMTLS proof used a temporary discarded identity. Until a durable operator seed is
+bound to qualifying off-host evidence and published in `devnet-seeds.live.json`, **M4 stays Yellow
+and public DevNet stays NOT launch-ready.**
 
 ## Provenance
 

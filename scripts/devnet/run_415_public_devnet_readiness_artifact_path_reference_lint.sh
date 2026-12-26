@@ -408,8 +408,8 @@ emit "testnet_mainnet_non_claim=OK (matrix holds N1-N7 Red / TestNet/MainNet unt
 # ---------------------------------------------------------------------------
 grep -qF "M4 seed/bootnodes | 🟡" "${CRITERIA}" || fail "M4 must remain 🟡 (no Green move)"
 emit "m4_status=OK (M4 seed/bootnodes remains 🟡 / launch-blocking in §10)"
-grep -qF "M6 validator identity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 (no Green move)"
-emit "m6_status=OK (M6 validator identity remains 🟡 / Partial in §10)"
+grep -qF "M6 DevNet seed/operator P2P identity continuity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 (no Green move)"
+emit "m6_status=OK (M6 DevNet seed/operator P2P identity continuity remains 🟡 / Partial in §10)"
 grep -qF "S5 status page | 🟡" "${CRITERIA}" || fail "S5 must remain 🟡 (no Green move)"
 grep -qF "S7 seed-node runbook | 🟡" "${CRITERIA}" || fail "S7 must remain 🟡 (no Green move)"
 emit "s5_s7_status=OK (S5 status page and S7 seed-node runbook remain 🟡 in §10)"

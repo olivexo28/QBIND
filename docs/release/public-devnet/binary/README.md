@@ -149,9 +149,12 @@ commands (see `VERIFY.md` §6c and
 Publishing this provenance record does **not** make the network joinable. Remaining public DevNet
 blockers include, at minimum:
 
-- **M4** — real live seed/bootnode deployment + external reachability evidence (still launch-blocking).
-- **M6** — a stable operator-facing identity-**generation** command/procedure.
-- **M7–M15** — the remaining Yellow readiness must-haves.
+- **M4** — a durably operated, published live seed/bootnode with reachability evidence bound to it (still launch-blocking; Run 416 proved temporary external TCP and KEMTLS reachability).
+- **M6** — durable seed/operator P2P identity admission to a published live seed
+  list and permitted-restart continuity proof; the first-class `qbind-node
+  identity` command already exists (Run 375).
+- **M7–M15** — Green in the current readiness matrix; they are not outstanding
+  must-have gaps.
 
 Public DevNet stays **NOT launch-ready** until all must-haves are Green. See
 `../../QBIND_PUBLIC_DEVNET_READINESS_CRITERIA.md`.

@@ -78,7 +78,7 @@ declare -A REQUIRED_GAP=(
   ["release reproducibility / SHA / BuildID"]=M3
   ["seed nodes / bootnodes"]=M4
   ["validator onboarding"]=M5
-  ["validator identity"]=M6
+  ["DevNet seed/operator P2P identity continuity"]=M6
   ["validator key-management guidance"]=M7
   ["trust-bundle bootstrap"]=M8
   ["PQC root / signing-key guidance"]=M9
@@ -303,7 +303,7 @@ emit "recommendation_coverage=OK (§11 covers M1-M20 exactly once; no should-hav
 # 9-11. §16 label-to-item map present; required labels covered exactly once; every label maps.
 # ---------------------------------------------------------------------------
 grep -qi 'label-to-item' "${LINT_GUIDE}" || fail "lint guide must publish the §16 label-to-item coverage map"
-for probe in "seed nodes / bootnodes" "validator identity" "status page"; do
+for probe in "seed nodes / bootnodes" "DevNet seed/operator P2P identity continuity" "status page"; do
   grep -qF "${probe}" "${LINT_GUIDE}" || fail "lint guide label-to-item map missing '${probe}'"
 done
 check_s16_required "${TABLE16}" || fail "§16 gap matrix does not cover every required mapped label exactly once"
@@ -391,9 +391,9 @@ emit "m4_status=OK (M4 Yellow / launch-blocking in §10, §11 and §16 (Launch b
 # ---------------------------------------------------------------------------
 [ "$(table10_status_of M6)" = "Yellow" ] || fail "§10 must keep M6 Yellow"
 [ "$(table11_status_of M6)" = "Yellow" ] || fail "§11 must keep M6 Yellow"
-M6_GAP="$(gap16_row_of 'validator identity')"
-[ "$(gap16_status_of "${M6_GAP}")" = "Yellow" ] || fail "§16 must keep the validator-identity (M6) row Yellow"
-printf '%s' "${M6_GAP}" | grep -qi 'M4-gated' || fail "§16 validator-identity (M6) row must keep its M4-gated posture"
+M6_GAP="$(gap16_row_of 'DevNet seed/operator P2P identity continuity')"
+[ "$(gap16_status_of "${M6_GAP}")" = "Yellow" ] || fail "§16 must keep the DevNet seed/operator P2P identity continuity (M6) row Yellow"
+printf '%s' "${M6_GAP}" | grep -qi 'M4-gated' || fail "§16 DevNet seed/operator P2P identity continuity (M6) row must keep its M4-gated posture"
 emit "m6_status=OK (M6 Yellow / Partial / M4-gated in §10, §11 and §16)"
 
 # ---------------------------------------------------------------------------
@@ -494,7 +494,7 @@ emit "runtime_mutation_non_claim=OK (no validator/epoch/sequence/marker/LivePqcT
 # 24. No readiness item moves Green in this run (M4/M6/S5/S7 stay 🟡 in §10).
 # ---------------------------------------------------------------------------
 grep -qF "M4 seed/bootnodes | 🟡" "${CRITERIA}" || fail "M4 must remain 🟡 (no Green move)"
-grep -qF "M6 validator identity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 (no Green move)"
+grep -qF "M6 DevNet seed/operator P2P identity continuity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 (no Green move)"
 grep -qF "S5 status page | 🟡" "${CRITERIA}" || fail "S5 must remain 🟡 (no Green move)"
 grep -qF "S7 seed-node runbook | 🟡" "${CRITERIA}" || fail "S7 must remain 🟡 (no Green move)"
 grep -qi 'Updated Run 414' "${CRITERIA}" || fail "readiness matrix must carry the Run 414 narrative"

@@ -73,14 +73,23 @@ blocking items below still gate.
 
 - **RS1 — foundational runtime authentication and authorization — OPEN /
   launch-blocking.** The Run 417 audit (`AUDIT-COMPLETE /
-  NEGATIVE-FOR-RUNTIME-SECURITY`) found the deployed `qbind-node` consensus path
-  (`crates/qbind-node/src/binary_consensus_loop.rs`) is **fail-open**: proposals
-  and votes are emitted **unsigned** with toy suite id `0`; inbound proposals and
-  votes are accepted **without** signature, membership, or suite verification; the
-  consensus sender is a **self-declared** index rather than the authenticated
-  KEMTLS peer; and quorum certificates are imported with **empty signer evidence**.
-  RS1 tracks findings **F1–F8** and closes only with executable evidence that the
-  deployed consensus path is fail-closed (§9, and
+  NEGATIVE-FOR-RUNTIME-SECURITY`) documented the then-deployed `qbind-node`
+  consensus path (`crates/qbind-node/src/binary_consensus_loop.rs`) as
+  **fail-open**: it emitted proposals/votes **unsigned** with toy suite id `0`,
+  accepted inbound proposals/votes **without** signature, membership, or suite
+  verification, used a **self-declared** consensus sender index instead of the
+  authenticated KEMTLS peer, and imported quorum certificates with **empty
+  signer evidence**. Those are historical Run 417 findings. At the pinned
+  `e0bf9611` production source, startup wires the sender binding gate and
+  selects `ConsensusVerificationPolicy::Required` with
+  `proposal_vote_authority: None`; absent canonical Proposal/Vote authority,
+  inbound Proposal/Vote are rejected and outbound Proposal/Vote are suppressed.
+  Run 421 captured release-binary inbound unavailable-authority refusal; live
+  outbound suppression and positive configured-authority release-binary
+  signing/verification evidence remain **NOT-CAPTURED**. This partial
+  fail-closed refusal can lose liveness and does **not** close RS1. RS1 tracks
+  findings **F1–F8** and closes only with executable deployed-path evidence
+  satisfying the remaining duties (§9 and
   `docs/protocol/QBIND_FOUNDATIONAL_RUNTIME_SECURITY_RECONCILIATION.md`).
 - **M4 — seed/bootnode reachability — Yellow / launch-blocking.** External TCP and
   KEMTLS mutual-auth static-root reachability was **proven once** by Run 416
@@ -88,11 +97,16 @@ blocking items below still gate.
   discarded**; that run did **not** establish a durable operator-controlled seed
   identity, genesis pinning was not evidenced, and `devnet-seeds.live.json` remains
   **absent**. No durable, published, externally reachable public DevNet seed exists.
-  This is the primary reachability launch blocker.
-- **M6 — validator identity — Yellow / Partial.** The generation + verification
-  and non-mutating registration-check halves are Green-for-scope, but the
-  **live-registration** half is M4-gated, and operator-supplied durable-root
-  reuse / rotation / revocation is C4/C5-deferred.
+  The durable published-seed gap remains a launch blocker.
+- **M6 — DevNet seed/operator P2P identity continuity — Yellow / Partial.**
+  Generation + verification and non-mutating `register-check` are
+  Green-for-scope. The M4-qualified published live entry would supply M6's
+  admission prerequisite when M4 becomes Green; that entry is absent today.
+  Publish-safe authenticated actual-network observations before and after a
+  permitted restart matching its `node_id`, `peer_id`, and genesis pin with the
+  same leaf KEM secret, leaf certificate, and public trusted root are also
+  absent. Full operator-root reuse / rotation / revocation remains separately
+  C4/C5-deferred, not an M6 Green condition.
 - **S5 — status page — Yellow.** A publish-safe static decision + schema is
   published; a **live** status / health view is deferred until M4 / a live network.
 - **S7 — seed-node runbook — Yellow.** The runbook + M4 Route-A checklist +
@@ -143,36 +157,55 @@ pinning is evidenced, and a schema-valid `devnet-seeds.live.json` is published,
 
 ## 5. Exact M6 Green prerequisites
 
-M6 moves Yellow / Partial → Green **only when both** of the following hold:
+M6 moves Yellow / Partial → Green only after M4 is Green. The **same
+M4-qualified published live entry** created under the full Route A checklist
+(§§1–9: identity-bound off-host evidence, schema-valid live publication, and
+live `register-check` acceptance) supplies M6's live-admission prerequisite.
+There is **no second admission step** after M4. M6 separately requires
+publish-safe authenticated observations from the **actual live public DevNet**
+before and after a permitted process restart:
 
-1. **Live registration path exercised.** A continuous operator identity is
-   registered into a **live, externally reachable** public DevNet — which requires
-   **M4 Green first** (M6's live half is M4-gated). This is proven, not asserted:
-   an operator identity is admitted into the live seed list and its published
-   `node_id` / `peer_id` persist across DevNet restarts (durable reuse per
-   `IDENTITY_CONTINUITY.md`).
-2. **Durable-root reuse / rotation / revocation resolved under C4/C5.** Today
-   `identity generate` mints a fresh in-memory-only root signing key per run;
-   operator-supplied durable-**root** reuse, rotation, and revocation are **NOT
-   implemented** and are **explicitly deferred** to C4/C5/MainNet (see
-   `ROTATION_REVOCATION_DEFERRAL.md`). This half cannot move Green while C4/C5 are
-   OPEN, and this run does **not** attempt it.
+1. **M4-supplied admission.** The durable operator-controlled seed's published
+   live entry records its `node_id`, `peer_id`, and genesis pin. A preflight
+   candidate or temporary Run 416 seed does not satisfy this prerequisite.
+2. **Permitted-restart continuity.** Authenticated actual-network observations
+   before and after the restart both match that same live entry's `node_id`,
+   `peer_id`, and genesis pin while the same leaf KEM secret, leaf certificate,
+   and public trusted root are reused. Missing, mismatched, or changed
+   material refuses M6 Green. Local `identity verify` and genesis-pin checks
+   are offline prechecks; they do not show that the restarted seed authenticated
+   on the network.
 
-The generation + verification and non-mutating `register-check` halves are already
-Green-for-scope; the remaining gap is the M4-gated live half plus the C4/C5-gated
-durable-root lifecycle.
+Generation, offline verification, CLI guidance, and non-mutating
+`register-check` are component history already Green-for-scope, not the missing
+restart proof. The live entry establishes network P2P identity only: it does
+not establish validator consensus membership, current Proposal/Vote signing
+authority, freshness, signing-history continuity, or activation. These remain
+independently gated by RS1 and any selected operating profile. Full production
+operator-root reuse, rotation, and revocation remain C4/C5 OPEN and
+MainNet-deferred for this M6 criterion (see `IDENTITY_CONTINUITY.md` and
+`ROTATION_REVOCATION_DEFERRAL.md`); their full closure is not an M6 Green
+prerequisite. Today, `identity generate` mints a fresh in-memory-only root
+signing key per run; durable-root reuse, rotation, and revocation are not
+implemented. No independently applicable RS1 or C4/C5 obligation is waived.
+The M4-qualified live entry and authenticated restart evidence are absent, so
+M6 remains Yellow / Partial.
 
 ## 6. Why S5 / S7 remain M4-gated
 
 - **S5 (status page).** A live status / aggregate health view that claimed to
-  reflect network health today would be **misleading**, because no externally
-  reachable seed / network is proven (M4 Yellow). Run 395 published a publish-safe
-  **static** decision + schema and **explicitly deferred** the live view until M4
-  is Green (`STATUS_PAGE_DECISION.md`). S5 stays Yellow.
+  reflect public DevNet health today would be **misleading**: Run 416 proved
+  one-time external TCP and KEMTLS reachability for temporary, discarded seed
+  material, but there is no durable, published and operated live seed or
+  identity-bound evidence of ongoing network health. Run 395 published a
+  publish-safe **static** decision + schema and **explicitly deferred** the
+  live view until M4 is Green (`STATUS_PAGE_DECISION.md`). S5 stays Yellow.
 - **S7 (seed-node runbook).** The seed-node operations runbook, the M4 Route-A
-  deployment checklist, and the reachability evidence template are published and
-  verified, but **operating a real live seed** — the thing that would make S7 Green
-  — depends on the same real external reachability that gates M4. S7 stays Yellow.
+  deployment checklist, and the reachability evidence template are published
+  and verified, but **operating a real live seed** — the thing that would make
+  S7 Green — requires a durable seed and the complete nine-item M4 proof in
+  §4 together in one run. Run 416's one-time proof using discarded material
+  does not satisfy that durable-seed composite. S7 stays Yellow.
 
 Both are downstream of M4: they cannot honestly move Green before a live,
 externally reachable network exists.
@@ -189,13 +222,21 @@ closure is claimed.
 ## 7a. RS1 statement — foundational runtime authentication and authorization
 
 **RS1 remains OPEN / launch-blocking.** The Run 417 audit verdict
-(`AUDIT-COMPLETE / NEGATIVE-FOR-RUNTIME-SECURITY`) established that the deployed
-`qbind-node` consensus path is fail-open (see §3). RS1 is an **independent**
-launch gate: it is not covered by the M1–M20 must-have set and is **not** the same
-as C4/C5. RS1 closes **only** with executable evidence, captured on the deployed
-`binary_consensus_loop` path (not a test harness), showing that unsigned,
-mismatched-identity, wrong/unknown-suite, and forged-QC inputs are **rejected with
-counters**. RS1 tracks:
+(`AUDIT-COMPLETE / NEGATIVE-FOR-RUNTIME-SECURITY`) documented the then-deployed
+`qbind-node` consensus path as fail-open (see §3). At the pinned `e0bf9611`
+production source, `ConsensusVerificationPolicy::Required` with
+`proposal_vote_authority: None` rejects inbound Proposal/Vote and suppresses
+outbound Proposal/Vote when canonical authority is absent. Run 421 captured
+release-binary inbound unavailable-authority rejection with counters, but its
+outbound scenarios were unreachable; positive configured-authority
+release-binary signing/verification evidence remains **NOT-CAPTURED**. This
+partial fail-closed refusal is not operational authority, liveness, or RS1
+closure. RS1 is an **independent** launch gate outside M1–M20 and separate from
+C4/C5. RS1 closes **only** with executable deployed-path evidence (not merely a
+test harness) for unsigned, mismatched-identity, wrong/unknown-suite, and
+forged-QC refusals **with counters**, plus the remaining configured-authority
+signing, verification, and sender-binding duties in the RS1 reconciliation.
+RS1 tracks:
 
 - **F6** — bind the authenticated KEMTLS peer/session to an authorized consensus
   sender (transport-level accountability). Deriving the remote `NodeId` from the
@@ -216,8 +257,10 @@ counters**. RS1 tracks:
   resolved before transaction ingress is enabled**; their current lack of ingress
   is a **reachability mitigation, not cryptographic closure**.
 
-This corrective pass adds RS1 to the launch governance record; it does **not**
-resolve F1–F8 and does **not** change the runtime-security verdict.
+This wording correction dates the Run 417 fail-open finding and acknowledges
+later partial fail-closed source/evidence. It does **not** resolve F1–F8,
+establish configured production authority, or change RS1 OPEN / Public DevNet
+NO-GO.
 
 ## 8. TestNet / MainNet non-claim statement
 

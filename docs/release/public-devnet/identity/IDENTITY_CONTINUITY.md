@@ -47,9 +47,10 @@ qbind-node identity print-public <outdir>            # prints the stored node_id
 qbind-node identity verify <outdir>/leaf.cert.bin    # re-derives node_id from the public cert
 ```
 
-If the two `node_id` values match, the identity is intact and reusable; if
-`verify` cannot re-derive the same `node_id`, the certified material has changed
-and the entry must be re-verified before reuse.
+Matching `node_id` values check the local certificate-derived identity only.
+This is an **offline precheck**, not evidence that a restarted seed authenticated
+on the live network. If `verify` cannot re-derive the published `node_id`, stop
+and re-verify the material before reuse.
 
 ## 2. Safe public/private material handling
 
@@ -86,12 +87,28 @@ Provided the DevNet **genesis has not been reset** (same
   <index>` selection;
 - the **same `public-identity.json`** and the **same** `status: planned`
   seed-list candidate entry produced by `qbind-node identity seed-candidate` and
-  admitted by `register-check`.
+  checked by the non-mutating `register-check`.
 
-Reuse is verified, not asserted: after a restart, re-run
-`qbind-node identity verify <outdir>/leaf.cert.bin` and confirm the `node_id`
-still matches the published seed-list entry, and confirm the node's genesis pin
-(`--expect-genesis-hash`) still matches the DevNet genesis.
+Reusing `validator_address` / `--validator-id`, passing `register-check`,
+or admitting a seed-list entry does **not** establish authenticated consensus
+validator membership, current Proposal/Vote signing authority, freshness,
+signing-history continuity, or activation. These require independent RS1 and
+selected operating-profile gates.
+
+For local prechecks after a restart, re-run
+`qbind-node identity verify <outdir>/leaf.cert.bin`, compare its `node_id` with
+the published seed-list entry, and check `--expect-genesis-hash` against the
+DevNet genesis. These checks read local material; they cannot prove that the
+restarted seed authenticated on the network.
+
+The M4-qualified published `devnet-seeds.live.json` entry, once the full Route A
+checklist has passed, supplies M6's live-admission prerequisite without a
+second admission step. To establish M6 continuity separately, capture
+publish-safe **authenticated actual-network observations before and after a
+permitted process restart**. Both observations must match that same entry's
+`node_id`, `peer_id`, and genesis pin while the operator reuses the same leaf
+KEM secret, leaf certificate, and public trusted root. Keep private material
+out of the evidence. Missing or mismatched observations refuse M6 Green.
 
 ## 4. What must NOT be rotated or edited by hand
 
@@ -128,11 +145,20 @@ see `ROTATION_REVOCATION_DEFERRAL.md`,
 
 ## 6. What this document does NOT claim
 
-- It is **not** a public DevNet launch and publishes **no** live seed/bootnode;
-  it does **not** move **M4** to Green (no external reachability evidence).
-- It does **not** move **M6** to Green: no live public DevNet exists to register a
-  continuous identity into (M4-gated), and operator-supplied root
-  reuse/rotation/revocation remains **C4/C5 OPEN**. M6 stays **Yellow / Partial**.
+- It is **not** a public DevNet launch and publishes **no** live seed/bootnode.
+  Run 416 proved external TCP and KEMTLS reachability for a temporary seed
+  identity whose material was discarded; no durable seed is operated or
+  published in a live seed list. **M4** therefore remains Yellow.
+- It does **not** move **M6** to Green: **M4** must be Green first and remains
+  Yellow; no M4-qualified durable live entry has been published to supply
+  M6's admission prerequisite. Publish-safe authenticated actual-network
+  observations before and after a permitted restart have not matched a
+  published `node_id`, `peer_id`, and genesis pin while reusing the same leaf
+  KEM secret, leaf certificate, and public trusted root. M6 stays
+  **Yellow / Partial**. Full production operator-root reuse/rotation/revocation
+  remains separately **C4/C5 OPEN**
+  and MainNet-deferred for this M6 criterion; independent RS1 and selected
+  operating-profile duties remain applicable.
 - It provides **no** production key **rotation** or **revocation** and closes
   **neither C4 nor C5**; it makes **no** TestNet or MainNet readiness claim.
 - It changes **no** P2P wire format, weakens **no** peer admission, and mutates

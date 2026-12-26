@@ -93,6 +93,21 @@ The lint fails closed if any doc denies that Run 408 refreshed the manifest, if 
 disagrees about **which** anchors were refreshed, or if the on-disk manifest no longer
 matches (any listed anchor file missing, or any SHA-256 / byte size mismatched).
 
+A separate post-Run-408 documentation correction refreshes the current
+`LAUNCH_GO_NO_GO.md`, `BLOCKER_REGISTER.md`, and `PACKAGE_INTEGRITY.md`
+entries in the curated manifest. It changes no entry count, `status`, or
+non-claim and does not rewrite the historical two-anchor Run 408 statement.
+The manifest keeps the original Run 404 `generated_at_utc` as creation
+metadata, not as the date of this later refresh. The unchanged lint continues
+to check all 16 anchor bytes against the candidate tree.
+
+A later bounded post-review correction refreshes **exactly two current anchor entries**,
+`LAUNCH_GO_NO_GO.md` and `BLOCKER_REGISTER.md`, after their M4/M6 clarification.
+This is a separate current refresh from both the historical Run 408 two-anchor
+event and the prior three-anchor correction. The curated set remains 16 entries;
+statuses and non-claims do not change, and the manifest's Run 404
+`generated_for_run` and `generated_at_utc` remain creation metadata.
+
 ## 5. What stale phrases are forbidden
 
 The lint rejects, in the package-integrity docs:
@@ -119,9 +134,10 @@ state, the lint's expectations must be updated in the same change:
 - **Adding or removing a CI artifact** changes the count and the name set: update the
   four-name list and the "exactly four" count here and in the enumerating guides, the
   workflow, and the `ART*` constants in the harness.
-- **A new deliberate anchor refresh** (editing any of the 16 curated anchor files) changes
-  the canonical anchor-refresh statement and the manifest SHA-256 / byte size: update the
-  statement here and refresh `PACKAGE_INTEGRITY_MANIFEST.example.json`.
+- **A new deliberate anchor refresh** (editing any of the 16 curated anchor files)
+  requires a separate current refresh statement alongside the historical Run 408
+  statement, plus matching manifest SHA-256 / byte sizes: document the new refresh
+  here and update `PACKAGE_INTEGRITY_MANIFEST.example.json`.
 - **A readiness change** (only ever via a real Route A deployment, not a docs run) would
   change the M4 / M6 / S5 / S7 / C4 / C5 expectations: update the readiness assertions.
 
@@ -157,12 +173,19 @@ remains **NO-GO / NOT launch-ready** (`LAUNCH_GO_NO_GO.md`).
 
 ## 10. Why M4 / M6 / S5 / S7 remain unchanged
 
-- **M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: no real, externally
-  reachable public DevNet seed with independent off-host reachability evidence exists.
-  Linting documentation proves nothing about external reachability.
-- **M6 (validator identity)** stays **Yellow / Partial**: generation + verification +
-  non-mutating `register-check` are Green-for-scope; the live-registration half is M4-gated
-  and durable-root reuse/rotation/revocation is C4/C5-deferred.
+- **M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: Run 416 proved
+  external TCP and KEMTLS reachability once for a temporary seed identity that
+  was discarded. No durable seed identity is published in the schema-valid
+  live DevNet list with evidence bound to it. Linting documentation changes none of that.
+- **M6 (DevNet seed/operator P2P identity continuity)** stays **Yellow / Partial**:
+  the M4-qualified published live entry will supply admission when M4 becomes
+  Green; none exists today. Separate publish-safe authenticated actual-network
+  observations before and after a permitted restart have not matched the
+  same published `node_id`, `peer_id`, and genesis pin while reusing the same
+  leaf KEM secret, leaf certificate, and public trusted root.
+  A seed-list entry is not validator consensus authority. Full production
+  root reuse/rotation/revocation remains separately C4/C5 OPEN and
+  MainNet-deferred for this M6 criterion. Linting documentation changes none of that.
 - **S5 (status page)** stays **Yellow**: a live status / aggregate health view is deferred
   until M4 / a live network.
 - **S7 (seed-node runbook)** stays **Yellow**: operating a live seed remains M4-gated.

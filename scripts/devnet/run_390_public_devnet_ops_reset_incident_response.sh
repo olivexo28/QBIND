@@ -164,7 +164,7 @@ grep -q "M15 reset policy | 🟢" "${CRITERIA}" || fail "M15 status row not 🟢
 grep -q "M16 incident response | 🟢" "${CRITERIA}" || fail "M16 status row not 🟢 in readiness criteria"
 # M4 stays Yellow / M6 stays Yellow.
 grep -q "M4 seed/bootnodes | 🟡" "${CRITERIA}" || fail "M4 must remain 🟡"
-grep -q "M6 validator identity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡"
+grep -q "M6 DevNet seed/operator P2P identity continuity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡"
 emit "readiness_reconciled=OK (M15 🟢; M16 🟢 reconciled; M4 🟡; M6 🟡; public DevNet NOT launch-ready)"
 
 emit ""

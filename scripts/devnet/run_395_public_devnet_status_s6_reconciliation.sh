@@ -173,7 +173,7 @@ grep -qE '^- \[~\] S5\.' "${CRITERIA}"  || fail "S5 not marked Yellow (checklist
 grep -q 'S6 alert rules / scrape config | 🟢' "${CRITERIA}" || fail "S6 status row not 🟢"
 grep -q 'S5 status page | 🟡' "${CRITERIA}"                  || fail "S5 status row not 🟡"
 grep -q "M4 seed/bootnodes | 🟡" "${CRITERIA}" || fail "M4 must remain 🟡"
-grep -q "M6 validator identity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡"
+grep -q "M6 DevNet seed/operator P2P identity continuity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡"
 grep -q "S7 seed-node runbook | 🟡" "${CRITERIA}" || fail "S7 must remain 🟡"
 emit "readiness_reconciled=OK (S6 🟢; S5 🟡; M4/M6/S7 🟡; public DevNet NOT launch-ready)"
 

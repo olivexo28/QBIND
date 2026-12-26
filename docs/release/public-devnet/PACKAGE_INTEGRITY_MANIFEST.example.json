@@ -134,8 +134,8 @@
     },
     {
       "relative_path": "LAUNCH_GO_NO_GO.md",
-      "sha256": "7843830ae621d496b607b685ea984d3de4f102621ea10ff5f0cc3c100e81e3a2",
-      "byte_size": 14636,
+      "sha256": "a1524f02a926ac1ea4b2b8101a7b8e9da6e3dcdd8294d0662f28731c272ca8b7",
+      "byte_size": 17692,
       "artifact_group": "top-level",
       "readiness_item": "launch-gate",
       "status": "no-go",
@@ -143,8 +143,8 @@
     },
     {
       "relative_path": "BLOCKER_REGISTER.md",
-      "sha256": "6dedf6f524ab490322d7e8b8901827c44107a9b10cc9b47e9eff41542ed5e2ea",
-      "byte_size": 17324,
+      "sha256": "df384bd4c096e3f4c7793f204bb258705373142dfc9385d9e2b66e8e45416d67",
+      "byte_size": 19382,
       "artifact_group": "top-level",
       "readiness_item": "M4/M6/S5/S7",
       "status": "no-go",
@@ -152,8 +152,8 @@
     },
     {
       "relative_path": "PACKAGE_INTEGRITY.md",
-      "sha256": "6c9fe888a95a70de497b5b0bff6dadd097fdc7db685847a2e0b0ae323c5a37fa",
-      "byte_size": 9560,
+      "sha256": "0ec2d51626082ef23a037aa19c686dae039292ece90f5e12d358078f404f426e",
+      "byte_size": 10496,
       "artifact_group": "top-level",
       "readiness_item": "package-integrity",
       "status": "no-go",

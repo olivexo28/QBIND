@@ -78,7 +78,7 @@ declare -A GAP_LABEL_ITEM=(
   ["release reproducibility / SHA / BuildID"]=M3
   ["seed nodes / bootnodes"]=M4
   ["validator onboarding"]=M5
-  ["validator identity"]=M6
+  ["DevNet seed/operator P2P identity continuity"]=M6
   ["validator key-management guidance"]=M7
   ["trust-bundle bootstrap"]=M8
   ["PQC root / signing-key guidance"]=M9
@@ -239,18 +239,25 @@ emit "gap_matrix_vs_status_agree=OK (§16 consolidated gap matrix agrees with §
 # ---------------------------------------------------------------------------
 # 8. M4 remains Yellow / launch-blocking in §11 and §16.
 # ---------------------------------------------------------------------------
+M4_REC_COUNT="$(awk 'index($0, "| M4 |") == 1 { n++ } END { print n+0 }' "${TABLE11}")"
+[ "${M4_REC_COUNT}" -eq 1 ] || fail "§11 must contain exactly one M4 row"
 [ "$(table11_status_of M4)" = "Yellow" ] || fail "§11 must keep M4 Yellow"
 M4_REC="$(table11_row_of M4)"
-printf '%s' "${M4_REC}" | grep -qiE 'no Green move|not proven' \
-  || fail "§11 M4 row must keep its 'external reachability NOT proven / no Green move' follow-up posture"
+printf '%s' "${M4_REC}" | grep -qF 'Run 416, Route A POSITIVE' \
+  && printf '%s' "${M4_REC}" | grep -qF 'reachability was proven once' \
+  && printf '%s' "${M4_REC}" | grep -qF 'temporary, discarded DevNet PQC identity' \
+  && printf '%s' "${M4_REC}" | grep -qF 'no durable, published `devnet-seeds.live.json` exists' \
+  || fail "§11 M4 row must state current Run 416 proof and missing durable published live seed"
 if printf '%s' "${M4_REC}" | grep -qiE 'M4 is Green|resolved|launch-complete|non-blocking|not launch-blocking|\bDone\b'; then
   fail "§11 M4 row must not mark M4 resolved/Green/non-blocking/launch-complete"
 fi
+M4_GAP_COUNT="$(awk 'index($0, "| seed nodes / bootnodes |") == 1 { n++ } END { print n+0 }' "${TABLE16}")"
+[ "${M4_GAP_COUNT}" -eq 1 ] || fail "§16 must contain exactly one seed/bootnodes (M4) row"
 M4_GAP="$(gap16_row_of 'seed nodes / bootnodes')"
 [ "$(gap16_status_of "${M4_GAP}")" = "Yellow" ] || fail "§16 must keep the seed/bootnodes (M4) row Yellow"
 printf '%s' "${M4_GAP}" | grep -qi 'Launch blocker' \
   || fail "§16 seed/bootnodes (M4) row must keep its Launch-blocker gap posture"
-emit "m4_recommendation_gap_consistent=OK (M4 Yellow / launch-blocking in §11 (no Green move) and §16 (Launch blocker))"
+emit "m4_recommendation_gap_consistent=OK (unique M4 rows; Yellow / launch-blocking in §11 (Run 416 proof once; no durable published live seed) and §16 (Launch blocker))"
 
 # ---------------------------------------------------------------------------
 # 9. M6 remains Yellow / Partial (M4-gated) in §11 and §16.
@@ -262,10 +269,12 @@ printf '%s' "${M6_REC}" | grep -qiE 'Partial|M4-gated' \
 if printf '%s' "${M6_REC}" | grep -qiE 'M6 is Green|fully Green|resolved|launch-complete|no longer Partial'; then
   fail "§11 M6 row must not mark M6 fully Green/resolved/launch-complete"
 fi
-M6_GAP="$(gap16_row_of 'validator identity')"
-[ "$(gap16_status_of "${M6_GAP}")" = "Yellow" ] || fail "§16 must keep the validator-identity (M6) row Yellow"
+M6_GAP_COUNT="$(awk 'index($0, "| DevNet seed/operator P2P identity continuity |") == 1 { n++ } END { print n+0 }' "${TABLE16}")"
+[ "${M6_GAP_COUNT}" -eq 1 ] || fail "§16 must contain exactly one DevNet seed/operator P2P identity continuity (M6) row"
+M6_GAP="$(gap16_row_of 'DevNet seed/operator P2P identity continuity')"
+[ "$(gap16_status_of "${M6_GAP}")" = "Yellow" ] || fail "§16 must keep the DevNet seed/operator P2P identity continuity (M6) row Yellow"
 printf '%s' "${M6_GAP}" | grep -qi 'M4-gated' \
-  || fail "§16 validator-identity (M6) row must keep its M4-gated posture"
+  || fail "§16 DevNet seed/operator P2P identity continuity (M6) row must keep its M4-gated posture"
 emit "m6_recommendation_gap_consistent=OK (M6 Yellow / Partial / M4-gated in §11 and §16)"
 
 # ---------------------------------------------------------------------------
@@ -369,7 +378,7 @@ emit "runtime_mutation_non_claim=OK (no validator/epoch/sequence/marker/LivePqcT
 # 17. No readiness item moves Green in this run (M4/M6/S5/S7 stay 🟡 in §10).
 # ---------------------------------------------------------------------------
 grep -qF "M4 seed/bootnodes | 🟡" "${CRITERIA}" || fail "M4 must remain 🟡 (no Green move)"
-grep -qF "M6 validator identity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 (no Green move)"
+grep -qF "M6 DevNet seed/operator P2P identity continuity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡 (no Green move)"
 grep -qF "S5 status page | 🟡" "${CRITERIA}" || fail "S5 must remain 🟡 (no Green move)"
 grep -qF "S7 seed-node runbook | 🟡" "${CRITERIA}" || fail "S7 must remain 🟡 (no Green move)"
 grep -qi 'Updated Run 413' "${CRITERIA}" || fail "readiness matrix must carry the Run 413 narrative"

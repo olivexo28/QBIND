@@ -241,7 +241,7 @@ emit "not_launch_evidence=OK (guides assert not launch evidence / not readiness 
 # 12-18. Readiness posture is unchanged in the canonical readiness matrix.
 # ---------------------------------------------------------------------------
 grep -qF "M4 seed/bootnodes | 🟡" "${CRITERIA}" || fail "M4 must remain 🟡"
-grep -qF "M6 validator identity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡"
+grep -qF "M6 DevNet seed/operator P2P identity continuity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡"
 grep -qF "S5 status page | 🟡" "${CRITERIA}" || fail "S5 must remain 🟡"
 grep -qF "S7 seed-node runbook | 🟡" "${CRITERIA}" || fail "S7 must remain 🟡"
 grep -qi 'Run 410' "${CRITERIA}" || fail "readiness matrix must carry the Run 410 narrative"

@@ -93,11 +93,12 @@ launch-blocking**.
 
 ## 6. Why public DevNet is still NOT launch-ready
 
-Publishing operator onboarding documentation does not make the network joinable. There are still
-**no** externally reachable seeds (M4 remains Yellow / launch-blocking) and other must-haves
-(M6–M15) remain unresolved; M3 is Green for same-host scope after Run 359 but does not by itself make
-the network joinable. Because at least one must-have is not
-Green, public DevNet is **not** launch-ready. See
+Publishing operator onboarding documentation does not make the network joinable. Run 416 proved
+external TCP and KEMTLS reachability for a temporary seed identity whose material was discarded;
+no durable live seed/list is published or operated, so M4 remains Yellow / launch-blocking. M6
+remains Yellow / Partial pending live-list admission and permitted-restart P2P identity proof.
+M7–M15 are Green in the current readiness matrix. M3 is Green for same-host scope after Run 359
+but does not by itself make the network joinable. Public DevNet is **not** launch-ready. See
 `docs/release/QBIND_PUBLIC_DEVNET_READINESS_CRITERIA.md`.
 
 ## Provenance

@@ -187,7 +187,7 @@ emit "committed_private_material=NONE (network docs only; no keys/logs/metrics/d
 # 9. Readiness: S7 no longer Red; M4 stays Yellow; M6 stays Yellow.
 # ---------------------------------------------------------------------------
 grep -q "M4 seed/bootnodes | 🟡" "${CRITERIA}" || fail "M4 must remain 🟡"
-grep -q "M6 validator identity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡"
+grep -q "M6 DevNet seed/operator P2P identity continuity | 🟡" "${CRITERIA}" || fail "M6 must remain 🟡"
 grep -qE 'S7 seed-node runbook \| (🟡|🟢)' "${CRITERIA}" || fail "S7 must move off 🔴 (to 🟡 or 🟢)"
 emit "readiness=OK (S7 off 🔴; M4 🟡; M6 🟡; public DevNet NOT launch-ready)"
 

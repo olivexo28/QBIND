@@ -204,19 +204,20 @@ basename (or containing package path) already appears in the artifact index or t
 
 ## 13. Why M4 remains Yellow / launch-blocking
 
-**M4 (seed/bootnodes)** stays **Yellow / launch-blocking**: no real, externally reachable public
-DevNet seed with independent off-host reachability evidence exists (Runs 378/388/391/393 all reached
-the Route C finding — no independent off-host vantage in the sandbox — so external TCP + KEMTLS
-reachability is **NOT proven** and **no `devnet-seeds.live.json` is published**). A path/reference
-check proves nothing about external reachability; it only checks that the M4 evidence files the
-matrix cites exist. M4 remains the primary launch blocker.
+**M4 (seed/bootnodes)** stays **Yellow / launch-blocking**. Run 416 proved external TCP and
+KEMTLS mutual-auth static-root reachability once from an independent off-host vantage to a real
+public seed, using a temporary DevNet evidence identity that was discarded. That proof is not
+bound to a durable operator seed identity, and no `devnet-seeds.live.json` is published. A
+path/reference check only confirms that the cited evidence files exist; it does not prove a
+durable published live seed. M4 remains the primary launch blocker.
 
 ## 14. Why M6 remains Yellow / Partial
 
-**M6 (validator identity)** stays **Yellow / Partial**: the generation + verification and the
-non-mutating `register-check` halves are Green-for-scope, but the **live-registration** half is
-**M4-gated** and operator-supplied durable-root reuse / rotation / revocation is **C4/C5-deferred**.
-This lint validates the M6 identity-package paths resolve; it moves nothing.
+**M6 (validator identity)** stays **Yellow / Partial**: generation + verification and the
+non-mutating `register-check` are Green-for-scope, while M4-first **P2P** seed/operator identity
+admission and permitted-restart reuse of the same `node_id` / `peer_id` remain to be proved.
+Operator-supplied durable-root reuse / rotation / revocation remains **C4/C5-deferred**. This is
+not a claim of validator consensus authority. The lint only validates identity-package paths.
 
 ## 15. Why S5 / S7 remain Yellow and M4-gated
 
@@ -228,8 +229,9 @@ This lint validates the M6 identity-package paths resolve; it moves nothing.
 
 ## 16. Why public DevNet remains NO-GO / NOT launch-ready
 
-Per the launch gate's go/no-go rule, launch requires **every** must-have (M1–M20) Green **and**
-launch explicitly in scope. Because **M4** is Yellow and **M6** is Yellow / Partial, and launch is
+Per the launch gate's go/no-go rule, launch requires **every** must-have (M1–M20) Green,
+independent **RS1 closure** with executable evidence that the deployed consensus path is
+fail-closed, **and** launch explicitly in scope. Because **M4** is Yellow and **M6** is Yellow / Partial, and launch is
 **not** in scope for Run 415 (docs + shell only), the decision remains **NO-GO / NOT launch-ready**
 (`LAUNCH_GO_NO_GO.md`). No checked document may state otherwise.
 
