@@ -39,8 +39,10 @@ seed identity and a live seed list is published. Use this checklist together wit
 - [ ] ML-DSA root signing material kept offline/private; never committed.
 - [ ] Only the public `node_id` / `peer_id` / leaf cert will be published.
 - [ ] Every preflight illustrative identity replaced by this durable identity.
-- [ ] `qbind-node identity register-check <public-identity.json> --role seed --cert <leaf.cert.bin>`
-      passes against the target seed list (non-mutating admission check).
+- [ ] `qbind-node identity register-check <public-identity.json> --seed-list
+      <target-seed-list.json> --role seed --cert <leaf.cert.bin>` accepts as a non-mutating
+      structural candidate precheck against the supplied list's genesis context. It does not
+      prove membership in a published live row or authenticated remote reachability.
 
 ## 3. Public endpoint checklist
 
@@ -98,14 +100,23 @@ The verification vantage point **must** be genuinely external to the seed:
       requires `last_reachability_evidence` on a `live` entry and forbids it on non-live entries).
 - [ ] `genesis_hash` / `genesis_file_sha256` / each `expected_genesis_hash` match the Run 356
       genesis package.
+- [ ] Record an explicit equality check between the public identity and leaf certificate,
+      the exact published live row's `node_id` / `peer_id` / genesis pin and evidence reference,
+      the independent off-host evidence record, and the authenticated observed remote peer.
+      A structural `register-check` result is not a substitute for this binding.
 
 ## 9. Required register-check live acceptance
 
 - [ ] `qbind-node identity register-check <public-identity.json> --seed-list
       docs/release/public-devnet/network/devnet-seeds.live.json --role seed --cert <leaf.cert.bin>
-      --status live --reachability-evidence <evidence-record>` **accepts**.
-- [ ] The same command **without** `--reachability-evidence` still **fails closed** (structural
-      guarantee that a live entry cannot be admitted without reachability evidence).
+      --status live --reachability-evidence <evidence-record>` **accepts** as a structural
+      synthetic-candidate precheck. It validates list rows and the supplied candidate shape;
+      it does not select a published live row, read the evidence record, or prove a remote peer.
+- [ ] The same command **without** `--reachability-evidence` still **fails closed** for a
+      `status: live` synthetic candidate. This is a candidate-shape refusal, not proof that
+      the actual published row or evidence record was bound to the public identity.
+- [ ] The §8 public-identity/certificate ↔ published live row ↔ independent evidence record ↔
+      authenticated observed peer/genesis-pin binding is separately verified and recorded.
 
 ## 10. M4 Green rules and non-claims
 

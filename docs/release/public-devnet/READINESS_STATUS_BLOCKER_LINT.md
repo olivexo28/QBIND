@@ -151,8 +151,9 @@ not establish validator consensus authority.
 
 ## 10. Why public DevNet remains NO-GO / NOT launch-ready
 
-Per the launch gate's go/no-go rule, launch requires **every** must-have (M1–M20) Green
-**and** launch explicitly in scope. Because **M4** is Yellow and **M6** is Yellow / Partial,
+Per the launch gate's go/no-go rule, launch requires **every** must-have (M1–M20) Green,
+independent **RS1 closure** with executable evidence that the deployed consensus path is
+fail-closed, **and** launch explicitly in scope. Because **M4** is Yellow and **M6** is Yellow / Partial,
 and launch is **not** in scope for Run 412 (docs + shell only), the decision remains
 **NO-GO / NOT launch-ready** (`LAUNCH_GO_NO_GO.md`).
 

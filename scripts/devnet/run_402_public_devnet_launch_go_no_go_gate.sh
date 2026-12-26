@@ -26,7 +26,8 @@
 #       root rotation/revocation remains C4/C5-deferred.
 #   7.  The S5 blocker is "live status view deferred until M4/live network".
 #   8.  The S7 blocker is "live seed operation deferred until M4".
-#   9.  The go/no-go rule requires every must-have Green AND launch in scope.
+#   9.  The go/no-go rule requires every must-have Green, independent RS1
+#       closure with deployed-path evidence, AND launch in scope.
 #   10. C4/C5 are stated OPEN; no C4/C5 closure claim.
 #   11. No TestNet/MainNet readiness claim; no launch/faucet/RPC/explorer/
 #       status-service deployment claim; no M4/M6/S5/S7 Green claim.
@@ -223,12 +224,53 @@ grep -qi 'Live seed operation deferred until M4' "${REGISTER}" \
 emit "s7_blocker=OK (live seed operation deferred until M4)"
 
 # ---------------------------------------------------------------------------
-# 9. Final go/no-go rule: every must-have Green AND launch explicitly in scope.
+# 9. Final go/no-go rule: must-haves Green, RS1 closed with deployed-path
+#    executable fail-closed evidence, AND launch explicitly in scope.
 # ---------------------------------------------------------------------------
-grep -qi 'every must-have' "${GONOGO}" \
-  && grep -qi 'explicitly in scope' "${GONOGO}" \
-  || fail "final go/no-go rule (every must-have Green AND launch in scope) missing"
-emit "go_no_go_rule=OK (GO only if every must-have Green AND launch explicitly in scope; otherwise NO-GO)"
+GO_HEADING_COUNT="$(awk '
+  { sub(/\r$/, "", $0) }
+  $0 == "## 9. Final go / no-go rule" { count++ }
+  END { print count+0 }
+' "${GONOGO}")"
+[ "${GO_HEADING_COUNT}" -eq 1 ] || fail "final GO rule must have exactly one §9 heading"
+GO_QUOTE="$(awk '
+  { sub(/\r$/, "", $0) }
+  $0 == "## 9. Final go / no-go rule" { in_rule = 1; next }
+  in_rule && /^## / { exit }
+  in_rule {
+    if ($0 ~ /^>/) {
+      if (after_quote) invalid = 1
+      seen = 1
+      print
+      next
+    }
+    if (seen) after_quote = 1
+  }
+  END { if (!seen || invalid) print "<INVALID GO QUOTE STRUCTURE>" }
+' "${GONOGO}")"
+EXPECTED_GO_QUOTE="$(cat <<'GO_QUOTE_END'
+> **GO only if** every must-have (**M1–M20**) is **Green**, the foundational
+> runtime-security blocker **RS1 is closed** with executable evidence that the
+> deployed consensus path is fail-closed, **and** a public DevNet launch is
+> **explicitly in scope** for the run making the decision.
+>
+> **Otherwise: NO-GO.** In particular, RS1 remaining OPEN forces NO-GO **even if
+> every M1–M20 item is Green.**
+GO_QUOTE_END
+)"
+[ "${GO_QUOTE}" = "${EXPECTED_GO_QUOTE}" ] \
+  || fail "canonical three-condition GO blockquote or quote structure changed"
+GO_TAIL="$(awk '
+  { sub(/\r$/, "", $0) }
+  $0 == "## 9. Final go / no-go rule" { in_rule = 1; next }
+  in_rule && /^## / { exit }
+  in_rule && /^>/ { seen_quote = 1; next }
+  in_rule && seen_quote { print }
+' "${GONOGO}" | tr '\n' ' ' | sed 's/[`*]//g')"
+if printf '%s' "${GO_TAIL}" | grep -Eiq '(^|[[:space:]])GO([[:space:][:punct:]]|$)'; then
+  fail "contradictory or additional GO assertion after canonical §9 blockquote"
+fi
+emit "go_no_go_rule=OK (one exact canonical GO-only-if blockquote with all three conditions; no contradictory GO tail; otherwise NO-GO)"
 
 # ---------------------------------------------------------------------------
 # 10. C4/C5 OPEN; no closure claim.
@@ -272,8 +314,12 @@ normalize_md() {
       END { if (buf != "") print buf }'
 }
 CLAIM_HITS="$(for f in "${GONOGO}" "${REGISTER}"; do normalize_md "$f"; done \
-  | grep -Ei 'is launch-ready|M4 is Green|M6 is Green|S5 is Green|S7 is Green|C4 closed|C5 closed|TestNet ready|MainNet ready|status service deployed|faucet deployed|explorer deployed|RPC deployed|seed is live' \
-  | grep -viE 'NOT |not launch-ready|no M4|no M6|no S5|no S7|neither|does not|is not|not as|remains? (open|yellow|red)|grep |negat|Expected:|no C4/C5 closure|C[45] remains OPEN|no .*closure claim|no TestNet|no MainNet|not implemented|is NOT|deferred|until M4' || true)"
+  | sed -e 's/only after M4 is Green\./only after the separate M4 Green gate./g' \
+        -e 's/until M4 is Green (/until the separate M4 Green gate (/g' \
+        -e 's/After M4 is Green,/After the separate M4 Green gate,/g' \
+        -e 's/M6 remains Yellow until M4 is Green\./M6 remains Yellow until the separate M4 Green gate./g' \
+        -e 's/This does not mean M4 is Green\./This does not mean the M4 Green gate is met./g' \
+  | grep -Ei 'is launch-ready|M4 is Green|M6 is Green|S5 is Green|S7 is Green|C4 closed|C5 closed|TestNet ready|MainNet ready|status service deployed|faucet deployed|explorer deployed|RPC deployed|seed is live' || true)"
 [ -z "${CLAIM_HITS}" ] || { printf '%s\n' "${CLAIM_HITS}" >&2; fail "forbidden readiness/closure/launch/deployment claim found in go/no-go package"; }
 emit "non_claim_grep=OK (no launch-ready / M4-M6-S5-S7-Green / C4-C5-closure / TestNet-MainNet-ready / deployment claim)"
 

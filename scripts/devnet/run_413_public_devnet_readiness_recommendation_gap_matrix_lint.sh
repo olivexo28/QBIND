@@ -269,6 +269,8 @@ printf '%s' "${M6_REC}" | grep -qiE 'Partial|M4-gated' \
 if printf '%s' "${M6_REC}" | grep -qiE 'M6 is Green|fully Green|resolved|launch-complete|no longer Partial'; then
   fail "§11 M6 row must not mark M6 fully Green/resolved/launch-complete"
 fi
+M6_GAP_COUNT="$(awk 'index($0, "| DevNet seed/operator P2P identity continuity |") == 1 { n++ } END { print n+0 }' "${TABLE16}")"
+[ "${M6_GAP_COUNT}" -eq 1 ] || fail "§16 must contain exactly one DevNet seed/operator P2P identity continuity (M6) row"
 M6_GAP="$(gap16_row_of 'DevNet seed/operator P2P identity continuity')"
 [ "$(gap16_status_of "${M6_GAP}")" = "Yellow" ] || fail "§16 must keep the DevNet seed/operator P2P identity continuity (M6) row Yellow"
 printf '%s' "${M6_GAP}" | grep -qi 'M4-gated' \
